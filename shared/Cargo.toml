@@ -3,9 +3,8 @@ name = "rex-shared"
 version = "0.4.0"
 edition = "2024"
 description = "Shared code for Rex"
-homepage = "https://github.com/TheRustyPickle/Rex"
 repository = "https://github.com/TheRustyPickle/Rex"
 license = "MIT"
 
 [dependencies]
-chrono.workspace = true
+jiff.workspace = true

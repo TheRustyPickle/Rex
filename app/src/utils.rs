@@ -1,5 +1,5 @@
 use anyhow::{Result, anyhow};
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_db::models::AmountNature;
 use rex_shared::models::{Cent, Dollar};
 
@@ -12,15 +12,20 @@ pub fn split_tags(input: &str) -> Vec<String> {
         .collect()
 }
 
-pub fn parse_month_year(month: &str, year: &str) -> Result<NaiveDate> {
-    let year_num = year.parse::<i32>()?;
+pub fn parse_month_year(month: &str, year: &str) -> Result<Date> {
+    let year_num = year.parse::<i16>()?;
     let month_num = month_name_to_num(month)?;
 
-    NaiveDate::from_ymd_opt(year_num, month_num, 1)
-        .ok_or_else(|| anyhow!("Invalid date: {year}-{month}-01"))
+    Date::new(year_num, month_num, 1).map_err(|_| anyhow!("Invalid date: {year}-{month}-01"))
 }
 
-pub fn month_name_to_num(name: &str) -> Result<u32> {
+/// Parses a `YYYY-MM-DD` date. Unlike `Date`'s own `FromStr`, the month and the day don't have to
+/// be zero padded.
+pub fn parse_date(date: &str) -> Result<Date, jiff::Error> {
+    Date::strptime("%Y-%m-%d", date)
+}
+
+pub fn month_name_to_num(name: &str) -> Result<i8> {
     match name {
         "January" => Ok(1),
         "February" => Ok(2),
@@ -172,6 +177,15 @@ mod tests {
     use super::*;
     use rex_db::models::AmountNature;
     use rex_shared::models::{Cent, Dollar};
+
+    #[test]
+    fn test_parse_date() {
+        let expected = jiff::civil::date(2024, 6, 5);
+
+        assert_eq!(parse_date("2024-06-05").unwrap(), expected);
+        assert_eq!(parse_date("2024-6-5").unwrap(), expected);
+        assert!(parse_date("2024-02-30").is_err());
+    }
 
     #[test]
     fn test_month_name_to_num_all_months() {

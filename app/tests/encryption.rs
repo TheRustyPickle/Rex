@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::{DbConn, FetchNature, OpenError};
 use std::fs;
 use std::io::Read;
@@ -20,12 +20,9 @@ fn starts_with_sqlite_header(path: &str) -> bool {
 }
 
 fn tx_count(db: &mut DbConn) -> usize {
-    db.fetch_txs_with_date(
-        NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-        FetchNature::All,
-    )
-    .unwrap()
-    .len()
+    db.fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
+        .unwrap()
+        .len()
 }
 
 fn seed(db: &mut DbConn) {

@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::{self, Date};
 use rex_app::conn::FetchNature;
 use rex_db::ConnCache;
 use std::fs;
@@ -7,7 +7,7 @@ use crate::common::{add_tx, create_test_db};
 
 mod common;
 
-fn tx_details_order(db_conn: &mut rex_app::conn::DbConn, date: NaiveDate) -> Vec<Option<String>> {
+fn tx_details_order(db_conn: &mut rex_app::conn::DbConn, date: Date) -> Vec<Option<String>> {
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -20,7 +20,7 @@ fn tx_details_order(db_conn: &mut rex_app::conn::DbConn, date: NaiveDate) -> Vec
 fn swap_two_txs_same_day() {
     let file_name = "test_pos_swap_two.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 6, 1).unwrap();
+    let date = civil::date(2024, 6, 1);
 
     add_tx(
         &mut db_conn,
@@ -67,7 +67,7 @@ fn swap_two_txs_same_day() {
 fn swap_two_txs_twice_restores_original_order() {
     let file_name = "test_pos_swap_two_twice.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 7, 1).unwrap();
+    let date = civil::date(2024, 7, 1);
 
     add_tx(
         &mut db_conn,
@@ -123,7 +123,7 @@ fn swap_two_txs_twice_restores_original_order() {
 fn swap_three_txs_first_and_last() {
     let file_name = "test_pos_swap_three_first_last.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
 
     add_tx(
         &mut db_conn,
@@ -190,7 +190,7 @@ fn swap_three_txs_first_and_last() {
 fn swap_three_txs_adjacent_middle_pair() {
     let file_name = "test_pos_swap_three_adjacent.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 9, 1).unwrap();
+    let date = civil::date(2024, 9, 1);
 
     add_tx(
         &mut db_conn,
@@ -280,7 +280,7 @@ fn swap_different_dates_returns_false() {
     );
 
     // Fetch all txs for October to get both in one TxViewGroup
-    let date = NaiveDate::from_ymd_opt(2024, 10, 1).unwrap();
+    let date = civil::date(2024, 10, 1);
     let mut tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -303,7 +303,7 @@ fn swap_different_dates_returns_false() {
 fn swap_three_txs_first_and_middle() {
     let file_name = "test_pos_swap_three_first_middle.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 11, 1).unwrap();
+    let date = civil::date(2024, 11, 1);
 
     add_tx(
         &mut db_conn,
@@ -362,7 +362,7 @@ fn swap_three_txs_first_and_middle() {
 fn swap_persists_after_multiple_swaps() {
     let file_name = "test_pos_swap_persist.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2024, 12, 1).unwrap();
+    let date = civil::date(2024, 12, 1);
 
     // Add 4 txs all on same day
     add_tx(
@@ -474,7 +474,7 @@ fn swap_persists_after_multiple_swaps() {
 fn swap_four_txs_all_pairwise() {
     let file_name = "test_pos_swap_four_all.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let date = civil::date(2025, 1, 1);
 
     add_tx(
         &mut db_conn,
@@ -561,7 +561,7 @@ fn swap_four_txs_all_pairwise() {
 fn swap_single_tx_noop() {
     let file_name = "test_pos_swap_single.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2025, 2, 1).unwrap();
+    let date = civil::date(2025, 2, 1);
 
     add_tx(
         &mut db_conn,
@@ -596,7 +596,7 @@ fn swap_single_tx_noop() {
 fn swap_maintains_tx_integrity() {
     let file_name = "test_pos_swap_integrity.sqlite";
     let mut db_conn = create_test_db(file_name);
-    let date = NaiveDate::from_ymd_opt(2025, 3, 1).unwrap();
+    let date = civil::date(2025, 3, 1);
 
     add_tx(
         &mut db_conn,

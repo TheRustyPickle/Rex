@@ -1,5 +1,5 @@
-use chrono::NaiveDate;
 use diesel::RunQueryDsl;
+use jiff::civil;
 use rex_app::conn::{DbConn, FetchNature, get_conn};
 use rex_db::ConnCache;
 use rex_db::models::Balance;
@@ -9,9 +9,9 @@ use crate::common::{add_tx, create_test_db};
 
 mod common;
 
-fn monthly_balance(db: &mut DbConn, method: &str, year: i32, month: u32) -> i64 {
+fn monthly_balance(db: &mut DbConn, method: &str, year: i16, month: i8) -> i64 {
     let method_id = db.cache().get_method_id(method).unwrap();
-    let date = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
+    let date = civil::date(year, month, 1);
 
     Balance::get_balance(date, FetchNature::Monthly, db)
         .unwrap()
@@ -27,7 +27,7 @@ fn final_balance(db: &mut DbConn, method: &str) -> i64 {
     db.get_final_balances().unwrap()[&method_id].balance
 }
 
-fn cash_months(db: &mut DbConn, months: std::ops::RangeInclusive<u32>) -> Vec<i64> {
+fn cash_months(db: &mut DbConn, months: std::ops::RangeInclusive<i8>) -> Vec<i64> {
     months
         .map(|month| monthly_balance(db, "Cash", 2024, month))
         .collect()

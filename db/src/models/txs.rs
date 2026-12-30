@@ -1,8 +1,8 @@
-use chrono::{Datelike, Days, Months, NaiveDate, NaiveDateTime, NaiveTime};
 use diesel::dsl::{count_star, min, sql};
 use diesel::prelude::*;
 use diesel::result::Error;
 use diesel::sql_types::{Integer, Text};
+use jiff::civil::{Date, DateTime, Time};
 use rex_shared::models::{Cent, LAST_POSSIBLE_TIME};
 use std::collections::HashMap;
 
@@ -54,11 +54,11 @@ impl<'a> NewSearch<'a> {
         if let Some(d) = self.date.as_ref() {
             match d {
                 DateNature::Exact(d) => {
-                    let start_date = NaiveDate::from_ymd_opt(d.year(), d.month(), d.day()).unwrap();
+                    let start_date = d.date();
                     let end_date = start_date;
 
-                    let start_date = start_date.and_time(NaiveTime::MIN);
-                    let end_date = end_date.and_time(LAST_POSSIBLE_TIME);
+                    let start_date = start_date.to_datetime(Time::midnight());
+                    let end_date = end_date.to_datetime(LAST_POSSIBLE_TIME);
 
                     query = query.filter(date.between(start_date, end_date));
                 }
@@ -132,7 +132,7 @@ impl<'a> NewSearch<'a> {
 #[derive(Clone, Debug)]
 pub struct FullTx {
     pub id: i32,
-    pub date: NaiveDateTime,
+    pub date: DateTime,
     pub details: Option<String>,
     pub from_method: TxMethod,
     pub to_method: Option<TxMethod>,
@@ -145,7 +145,7 @@ pub struct FullTx {
 #[derive(Clone, Queryable, Selectable, Insertable)]
 pub struct Tx {
     pub id: i32,
-    date: NaiveDateTime,
+    date: DateTime,
     details: Option<String>,
     pub from_method: i32,
     pub to_method: Option<i32>,
@@ -157,7 +157,7 @@ pub struct Tx {
 #[derive(Clone, Insertable)]
 #[diesel(table_name = txs)]
 pub struct NewTx<'a> {
-    pub date: NaiveDateTime,
+    pub date: DateTime,
     pub details: Option<&'a str>,
     pub from_method: i32,
     pub to_method: Option<i32>,
@@ -168,7 +168,7 @@ pub struct NewTx<'a> {
 impl<'a> NewTx<'a> {
     #[must_use]
     pub fn new(
-        date: NaiveDateTime,
+        date: DateTime,
         details: Option<&'a str>,
         from_method: i32,
         to_method: Option<i32>,
@@ -197,7 +197,7 @@ impl<'a> NewTx<'a> {
 
 impl FullTx {
     pub fn get_txs(
-        d: NaiveDate,
+        d: Date,
         nature: FetchNature,
         db_conn: &mut impl ConnCache,
     ) -> Result<Vec<Self>, Error> {
@@ -375,9 +375,9 @@ impl FullTx {
         }
 
         let date = if is_search {
-            self.date.format("%Y-%m-%d").to_string()
+            self.date.strftime("%Y-%m-%d").to_string()
         } else {
-            self.date.format("%a %d %I:%M %p").to_string()
+            self.date.strftime("%a %d %I:%M %p").to_string()
         };
 
         vec![
@@ -422,32 +422,30 @@ impl Tx {
     }
 
     pub fn get_txs(
-        d: NaiveDate,
+        d: Date,
         nature: FetchNature,
         db_conn: &mut impl ConnCache,
     ) -> Result<Vec<Self>, Error> {
-        let d = d.and_time(NaiveTime::MIN);
-
         use crate::schema::txs::dsl::{date, display_order, id, txs};
 
         let dates = match nature {
             FetchNature::Monthly => {
-                let start_date = NaiveDate::from_ymd_opt(d.year(), d.month(), 1).unwrap();
+                let start_date = d.first_of_month();
 
-                let end_date = start_date + Months::new(1) - Days::new(1);
+                let end_date = start_date.last_of_month();
 
-                let start_date = start_date.and_time(NaiveTime::MIN);
-                let end_date = end_date.and_time(LAST_POSSIBLE_TIME);
+                let start_date = start_date.to_datetime(Time::midnight());
+                let end_date = end_date.to_datetime(LAST_POSSIBLE_TIME);
 
                 Some((start_date, end_date))
             }
             FetchNature::Yearly => {
-                let start_date = NaiveDate::from_ymd_opt(d.year(), 1, 1).unwrap();
+                let start_date = d.first_of_year();
 
-                let end_date = start_date + Months::new(12) - Days::new(1);
+                let end_date = start_date.last_of_year();
 
-                let start_date = start_date.and_time(NaiveTime::MIN);
-                let end_date = end_date.and_time(LAST_POSSIBLE_TIME);
+                let start_date = start_date.to_datetime(Time::midnight());
+                let end_date = end_date.to_datetime(LAST_POSSIBLE_TIME);
 
                 Some((start_date, end_date))
             }
@@ -472,7 +470,7 @@ impl Tx {
     }
 
     /// The date of the oldest transaction, or `None` if there are no transactions at all
-    pub fn get_lowest_date(db_conn: &mut impl ConnCache) -> Result<Option<NaiveDateTime>, Error> {
+    pub fn get_lowest_date(db_conn: &mut impl ConnCache) -> Result<Option<DateTime>, Error> {
         use crate::schema::txs::dsl::{date, txs};
 
         txs.select(min(date)).first(db_conn.conn())

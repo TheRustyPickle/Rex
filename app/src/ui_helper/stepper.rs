@@ -1,4 +1,4 @@
-use chrono::{Duration, Local, Months, NaiveDate};
+use jiff::{ToSpan, ZonedDateTime, civil};
 use rex_db::ConnCache;
 use rex_db::models::{RecurrenceFrequency, TxType};
 use strum::IntoEnumIterator;
@@ -7,7 +7,7 @@ use crate::conn::MutDbConn;
 use crate::ui_helper::{
     DateType, Field, Output, StepType, SteppingError, VerifierError, get_best_match,
 };
-use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES};
+use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES, parse_date};
 
 pub struct Stepper<'a> {
     conn: MutDbConn<'a>,
@@ -29,24 +29,29 @@ impl<'a> Stepper<'a> {
         match verify_status {
             Ok(data) => match data {
                 Output::Nothing(_) => {
-                    let current_date = Local::now().naive_local();
+                    let current_date = ZonedDateTime::now().datetime();
 
                     match date_type {
-                        DateType::Exact => *user_date = current_date.format("%Y-%m-%d").to_string(),
-                        DateType::Monthly => *user_date = current_date.format("%Y-%m").to_string(),
-                        DateType::Yearly => *user_date = current_date.format("%Y").to_string(),
+                        DateType::Exact => {
+                            *user_date = current_date.strftime("%Y-%m-%d").to_string()
+                        }
+                        DateType::Monthly => {
+                            *user_date = current_date.strftime("%Y-%m").to_string()
+                        }
+                        DateType::Yearly => *user_date = current_date.strftime("%Y").to_string(),
                     }
                 }
                 Output::Accepted(_) => match date_type {
                     DateType::Exact => {
                         let mut current_date =
-                            NaiveDate::parse_from_str(user_date, "%Y-%m-%d").unwrap();
+                            parse_date(user_date).map_err(|_| SteppingError::InvalidDate)?;
+
                         match step_type {
                             StepType::StepUp => {
-                                current_date += Duration::days(1);
+                                current_date = current_date.saturating_add(1.day());
                             }
                             StepType::StepDown => {
-                                current_date -= Duration::days(1);
+                                current_date = current_date.saturating_sub(1.day());
                             }
                         }
                         *user_date = current_date.to_string();
@@ -54,27 +59,28 @@ impl<'a> Stepper<'a> {
                     DateType::Monthly => {
                         let split_date = user_date
                             .split('-')
-                            .map(|s| s.parse().unwrap())
-                            .collect::<Vec<u16>>();
+                            .map(str::parse)
+                            .collect::<Result<Vec<i16>, _>>()
+                            .map_err(|_| SteppingError::InvalidDate)?;
 
                         let month = split_date[1];
                         let year = split_date[0];
 
-                        let mut current_date =
-                            NaiveDate::from_ymd_opt(year.into(), month.into(), 1).unwrap();
+                        let mut current_date = civil::date(year, month as i8, 1);
 
                         match step_type {
                             StepType::StepUp => {
-                                current_date = current_date + Months::new(1);
+                                current_date = current_date.saturating_add(1.month());
                             }
                             StepType::StepDown => {
-                                current_date = current_date - Months::new(1);
+                                current_date = current_date.saturating_sub(1.month());
                             }
                         }
-                        *user_date = current_date.format("%Y-%m").to_string();
+                        *user_date = current_date.strftime("%Y-%m").to_string();
                     }
                     DateType::Yearly => {
-                        let mut int_year: u16 = user_date.parse().unwrap();
+                        let mut int_year: u16 =
+                            user_date.parse().map_err(|_| SteppingError::InvalidDate)?;
                         match step_type {
                             StepType::StepUp => {
                                 int_year += 1;
@@ -111,7 +117,7 @@ impl<'a> Stepper<'a> {
                     let current_method_index = all_methods
                         .iter()
                         .position(|e| &e.name == user_method)
-                        .unwrap();
+                        .ok_or(SteppingError::InvalidTxMethod)?;
 
                     let next_method_index = match step_type {
                         StepType::StepUp => (current_method_index + 1) % all_methods.len(),
@@ -123,10 +129,14 @@ impl<'a> Stepper<'a> {
                             }
                         }
                     };
-                    *user_method = String::from(&all_methods.get(next_method_index).unwrap().name);
+                    *user_method = all_methods[next_method_index].name.clone();
                 }
                 Output::Nothing(_) => {
-                    *user_method = String::from(&all_methods.first().unwrap().name);
+                    *user_method = all_methods
+                        .first()
+                        .ok_or(SteppingError::InvalidTxMethod)?
+                        .name
+                        .clone();
                 }
             },
             Err(_) => {
@@ -196,7 +206,10 @@ impl<'a> Stepper<'a> {
                 Output::Accepted(_) => {
                     let tx_types: Vec<String> = TxType::iter().map(|s| s.to_string()).collect();
 
-                    let mut current_index = tx_types.iter().position(|t| t == user_type).unwrap();
+                    let mut current_index = tx_types
+                        .iter()
+                        .position(|t| t == user_type)
+                        .ok_or(SteppingError::InvalidTxType)?;
 
                     match step_type {
                         StepType::StepUp => current_index = (current_index + 1) % tx_types.len(),
@@ -232,8 +245,10 @@ impl<'a> Stepper<'a> {
                     let frequencies: Vec<String> =
                         RecurrenceFrequency::iter().map(|f| f.to_string()).collect();
 
-                    let mut current_index =
-                        frequencies.iter().position(|f| f == user_freq).unwrap();
+                    let mut current_index = frequencies
+                        .iter()
+                        .position(|f| f == user_freq)
+                        .ok_or(SteppingError::InvalidFrequency)?;
 
                     match step_type {
                         StepType::StepUp => {
@@ -316,8 +331,10 @@ impl<'a> Stepper<'a> {
             return match verify_status {
                 Ok(data) => match data {
                     Output::Accepted(_) => {
-                        let mut current_index =
-                            WEEKDAY_NAMES.iter().position(|d| *d == user_value).unwrap();
+                        let mut current_index = WEEKDAY_NAMES
+                            .iter()
+                            .position(|d| *d == user_value)
+                            .ok_or(SteppingError::InvalidRecurValue)?;
 
                         match step_type {
                             StepType::StepUp => {
@@ -377,8 +394,10 @@ impl<'a> Stepper<'a> {
         match verify_status {
             Ok(data) => match data {
                 Output::Accepted(_) => {
-                    let mut current_index =
-                        MONTH_NAMES.iter().position(|m| *m == user_value).unwrap();
+                    let mut current_index = MONTH_NAMES
+                        .iter()
+                        .position(|m| *m == user_value)
+                        .ok_or(SteppingError::InvalidRecurMonth)?;
 
                     match step_type {
                         StepType::StepUp => current_index = (current_index + 1) % MONTH_NAMES.len(),
@@ -412,10 +431,7 @@ impl<'a> Stepper<'a> {
             .collect::<Vec<String>>();
 
         if user_tag.is_empty() {
-            if all_tags.is_empty() {
-                return Err(SteppingError::InvalidTags);
-            }
-            *user_tag = String::from(all_tags.first().unwrap());
+            *user_tag = all_tags.first().ok_or(SteppingError::InvalidTags)?.clone();
             return Ok(());
         }
 

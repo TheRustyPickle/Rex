@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_app::views::PartialTx;
 use std::fs;
@@ -37,7 +37,7 @@ fn balance_array_with_index_shows_running_balance() {
         "Food",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 6, 1).unwrap();
+    let date = civil::date(2024, 6, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -96,7 +96,7 @@ fn balance_array_with_none_shows_final_balance() {
         "Move",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 7, 1).unwrap();
+    let date = civil::date(2024, 7, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -152,7 +152,7 @@ fn balance_array_daily_income_expense() {
         "C",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -186,7 +186,7 @@ fn add_tx_balance_array_projecting_new_tx() {
         "Salary",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 9, 1).unwrap();
+    let date = civil::date(2024, 9, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -230,7 +230,7 @@ fn add_tx_balance_array_projection_transfer() {
         "Salary",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 10, 1).unwrap();
+    let date = civil::date(2024, 10, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -270,7 +270,7 @@ fn get_tx_by_id_not_found() {
         "A",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 11, 1).unwrap();
+    let date = civil::date(2024, 11, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -296,7 +296,7 @@ fn add_tx_balance_array_at_index_zero() {
         "A",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 12, 1).unwrap();
+    let date = civil::date(2024, 12, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();

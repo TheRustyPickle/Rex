@@ -1,4 +1,5 @@
-use chrono::{Duration, naive::NaiveDate};
+use jiff::ToSpan;
+use jiff::civil::Date;
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Style};
@@ -133,7 +134,7 @@ pub fn chart_ui(
         let final_date = chart_view.end_date();
 
         // Total days = number of loops required to render everything
-        let total_loop = final_date.signed_duration_since(checking_date).num_days() as f64;
+        let total_loop = f64::from((final_date - checking_date).get_days());
 
         let lerp_id = "chart_loop_size";
         let mut to_loop = lerp_state.lerp(lerp_id, total_loop, None);
@@ -153,7 +154,7 @@ pub fn chart_ui(
                 let current_balances = chart_view.get_balance(data_num);
 
                 // Default next_date in case there is no more next_date
-                let mut next_date = NaiveDate::default();
+                let mut next_date = Date::default();
 
                 if chart_view.len() > data_num + 1 {
                     next_date = chart_view.get_tx(data_num + 1).date.date();
@@ -218,7 +219,7 @@ pub fn chart_ui(
                 } else {
                     to_add_again = false;
                     current_axis += 1.0;
-                    checking_date += Duration::days(1);
+                    checking_date = checking_date.saturating_add(1.day());
                 }
 
                 // This tx was consumed, so read the next index on the next iteration
@@ -230,7 +231,7 @@ pub fn chart_ui(
                     datasets[method_index].extend(to_push);
                 }
                 current_axis += 1.0;
-                checking_date += Duration::days(1);
+                checking_date = checking_date.saturating_add(1.day());
             }
 
             if !to_add_again {
@@ -243,7 +244,7 @@ pub fn chart_ui(
                 to_loop += -1.0;
             }
 
-            if checking_date == NaiveDate::default() {
+            if checking_date == Date::default() {
                 break;
             }
         }

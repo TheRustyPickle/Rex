@@ -1,7 +1,8 @@
 use anyhow::{Context, Error, Result, anyhow};
-use chrono::{Local, NaiveDate};
 use diesel::sql_types::{BigInt, Text};
 use diesel::{Connection, QueryableByName, RunQueryDsl, SqliteConnection, sql_query};
+use jiff::ZonedDateTime;
+use jiff::civil::Date;
 pub use rex_db::OpenError;
 use rex_db::models::{Balance, FullTx, NewSearch, NewTx, RecurringTx, Tag, Tx, TxMethod};
 pub use rex_db::models::{FetchNature, FullRecurringTx, NewRecurringTx, RecurrenceFrequency};
@@ -333,7 +334,7 @@ impl DbConn {
     pub fn process_due_recurring_txs(&mut self) -> Result<usize> {
         const MAX_OCCURRENCE: usize = 100_000;
 
-        let today = Local::now().date_naive();
+        let today = ZonedDateTime::now().date();
 
         let due_ids: Vec<i32> = RecurringTx::get_due(today, self)?
             .into_iter()
@@ -440,11 +441,7 @@ impl DbConn {
         Ok(result)
     }
 
-    pub fn fetch_txs_with_date(
-        &mut self,
-        date: NaiveDate,
-        nature: FetchNature,
-    ) -> Result<TxViewGroup> {
+    pub fn fetch_txs_with_date(&mut self, date: Date, nature: FetchNature) -> Result<TxViewGroup> {
         let result = self.conn.transaction::<TxViewGroup, Error, _>(|conn| {
             let mut db_conn = MutDbConn::new(conn, &self.cache);
 

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use chrono::{Datelike, NaiveDate};
+use jiff::civil::Date;
 use rex_db::ConnCache;
 use rex_db::models::{FetchNature, FullTx, TxType};
 use rex_shared::models::{Cent, Dollar};
@@ -51,7 +51,7 @@ impl FullSummary {
 }
 
 pub(crate) fn get_summary(
-    date: NaiveDate,
+    date: Date,
     nature: FetchNature,
     conn: &mut impl ConnCache,
 ) -> Result<SummaryView> {
@@ -265,13 +265,13 @@ impl SummaryView {
         let mut ongoing_month = 0;
 
         // Income and expense totals per month, keyed by year-month
-        let mut monthly_totals: BTreeMap<i32, (NaiveDate, Cent, Cent)> = BTreeMap::new();
+        let mut monthly_totals: BTreeMap<i32, (Date, Cent, Cent)> = BTreeMap::new();
 
         let mut outstanding_borrows = Cent::new(0);
         let mut outstanding_lends = Cent::new(0);
 
         for tx in &self.txs {
-            let time_unique = month_year_to_unique(tx.date.month() as i32, tx.date.year());
+            let time_unique = month_year_to_unique(tx.date.month().into(), tx.date.year().into());
 
             if ongoing_month == 0 {
                 ongoing_month = time_unique;
@@ -282,7 +282,7 @@ impl SummaryView {
                 total_month_checked += 1;
             }
 
-            let month_start = tx.date.date().with_day(1).unwrap();
+            let month_start = tx.date.date().first_of_month();
             let month_total = monthly_totals.entry(time_unique).or_insert((
                 month_start,
                 Cent::new(0),

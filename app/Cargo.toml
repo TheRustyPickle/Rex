@@ -3,14 +3,13 @@ name = "rex-app"
 version = "0.4.0"
 edition = "2024"
 description = "Core functionality for Rex"
-homepage = "https://github.com/TheRustyPickle/Rex"
 repository = "https://github.com/TheRustyPickle/Rex"
 license = "MIT"
 
 [dependencies]
 anyhow.workspace = true
-chrono.workspace = true
 diesel.workspace = true
+jiff.workspace = true
 rex-db.workspace = true
 rex-shared.workspace = true
 strsim = "0.11.1"

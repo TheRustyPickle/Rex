@@ -1,15 +1,12 @@
 use anyhow::Result;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_db::ConnCache;
 pub use rex_db::models::FullActivityTx;
 use rex_db::models::{Activity, ActivityNature, ActivityWithTxs};
 
 pub struct ActivityView(Vec<ActivityWithTxs>);
 
-pub(crate) fn get_activity_view(
-    date: NaiveDate,
-    conn: &mut impl ConnCache,
-) -> Result<ActivityView> {
+pub(crate) fn get_activity_view(date: Date, conn: &mut impl ConnCache) -> Result<ActivityView> {
     let activities = Activity::get_activities(date, conn)?;
 
     Ok(ActivityView(activities))

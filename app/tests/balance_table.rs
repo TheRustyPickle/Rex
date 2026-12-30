@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_db::ConnCache;
 use rex_db::models::Balance;
@@ -12,10 +12,10 @@ mod common;
 
 fn get_month_balance_map(
     db_conn: &mut rex_app::conn::DbConn,
-    year: i32,
-    month: u32,
+    year: i16,
+    month: i8,
 ) -> HashMap<String, Cent> {
-    let date = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
+    let date = civil::date(year, month, 1);
     let map = Balance::get_balance_map(date, db_conn).unwrap();
     let mut result = HashMap::new();
     for method in db_conn.cache().tx_methods.values() {
@@ -30,11 +30,11 @@ fn get_month_balance_map(
 
 fn get_last_balance(
     db_conn: &mut rex_app::conn::DbConn,
-    year: i32,
-    month: u32,
+    year: i16,
+    month: i8,
     nature: FetchNature,
 ) -> HashMap<String, Cent> {
-    let date = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
+    let date = civil::date(year, month, 1);
     let map = Balance::get_last_balance(date, nature, db_conn).unwrap();
     let mut result = HashMap::new();
     for method in db_conn.cache().tx_methods.values() {

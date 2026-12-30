@@ -1,4 +1,5 @@
-use chrono::{Days, Local, NaiveDate};
+use jiff::civil::Date;
+use jiff::{ToSpan, ZonedDateTime};
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout};
 use ratatui::style::{Modifier, Style};
@@ -12,7 +13,7 @@ use crate::theme::Theme;
 use crate::utility::{create_bolded_text, main_block, styled_block};
 
 /// How many days ahead the startup screen looks for upcoming recurring transactions
-const UPCOMING_DAYS: u64 = 7;
+const UPCOMING_DAYS: i64 = 7;
 /// The most upcoming recurring transactions listed on the startup screen
 const UPCOMING_MAX_ROWS: usize = 10;
 
@@ -56,7 +57,7 @@ impl InitialData {
 
         let total = (balances.len() > 1).then(|| (format_cents(total_cents), total_cents < 0));
 
-        let today = Local::now().date_naive();
+        let today = ZonedDateTime::now().date();
 
         let mut due_soon: Vec<&FullRecurringTx> = recurring
             .iter()
@@ -86,7 +87,7 @@ impl InitialData {
                 };
 
                 UpcomingRow {
-                    date: r.next_recurring_date.format("%a %b %d").to_string(),
+                    date: r.next_recurring_date.strftime("%a %b %d").to_string(),
                     details: r.details.clone().unwrap_or(tx_type),
                     amount: format!("{:.2}", r.amount.dollar()).separate_with_commas(),
                     sign,
@@ -111,17 +112,17 @@ fn format_cents(cents: i64) -> String {
 /// Whether a recurring rule's next occurrence falls within the next `days` days and will
 /// actually fire (not paused, not past its end date)
 fn is_upcoming(
-    next: NaiveDate,
-    end_date: Option<NaiveDate>,
+    next: Date,
+    end_date: Option<Date>,
     is_paused: bool,
-    today: NaiveDate,
-    days: u64,
+    today: Date,
+    days: i64,
 ) -> bool {
     if is_paused || end_date.is_some_and(|end| next > end) {
         return false;
     }
 
-    next >= today && next <= today + Days::new(days)
+    next >= today && next <= today.saturating_add(days.days())
 }
 
 /// Tables inherit their block's border-coloured foreground for unstyled cells, so every row

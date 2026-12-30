@@ -1,18 +1,12 @@
-use std::fmt;
+use strum_macros::Display;
 use thiserror::Error;
 
+#[derive(Display)]
 pub enum Output {
+    #[strum(to_string = "{0}: Nothing to check")]
     Nothing(Field),
+    #[strum(to_string = "{0}: Accepted")]
     Accepted(Field),
-}
-
-impl fmt::Display for Output {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Output::Nothing(value) => write!(f, "{value}: Nothing to check"),
-            Output::Accepted(value) => write!(f, "{value}: Accepted"),
-        }
-    }
 }
 
 #[derive(PartialEq, Debug, Error)]

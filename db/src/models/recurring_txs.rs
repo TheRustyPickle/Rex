@@ -1,6 +1,6 @@
-use chrono::{NaiveDate, NaiveDateTime};
 use diesel::prelude::*;
 use diesel::result::Error;
+use jiff::civil::{Date, DateTime};
 use rex_shared::models::Cent;
 use std::collections::HashMap;
 
@@ -11,7 +11,7 @@ use crate::schema::recurring_txs;
 #[derive(Clone, Queryable, Selectable, Insertable)]
 pub struct RecurringTx {
     pub id: i32,
-    created_at: NaiveDateTime,
+    created_at: DateTime,
     details: Option<String>,
     pub from_method: i32,
     pub to_method: Option<i32>,
@@ -21,16 +21,16 @@ pub struct RecurringTx {
     pub recur_interval: i32,
     pub recur_value: Option<i32>,
     pub recur_month: Option<i32>,
-    pub last_recurred_date: Option<NaiveDate>,
-    pub next_recurring_date: NaiveDate,
-    pub end_date: Option<NaiveDate>,
+    pub last_recurred_date: Option<Date>,
+    pub next_recurring_date: Date,
+    pub end_date: Option<Date>,
     pub is_paused: bool,
 }
 
 #[derive(Clone, Insertable)]
 #[diesel(table_name = recurring_txs)]
 pub struct NewRecurringTx<'a> {
-    pub created_at: NaiveDateTime,
+    pub created_at: DateTime,
     pub details: Option<&'a str>,
     pub from_method: i32,
     pub to_method: Option<i32>,
@@ -40,9 +40,9 @@ pub struct NewRecurringTx<'a> {
     pub recur_interval: i32,
     pub recur_value: Option<i32>,
     pub recur_month: Option<i32>,
-    pub last_recurred_date: Option<NaiveDate>,
-    pub next_recurring_date: NaiveDate,
-    pub end_date: Option<NaiveDate>,
+    pub last_recurred_date: Option<Date>,
+    pub next_recurring_date: Date,
+    pub end_date: Option<Date>,
     pub is_paused: bool,
 }
 
@@ -50,7 +50,7 @@ impl<'a> NewRecurringTx<'a> {
     #[allow(clippy::too_many_arguments)]
     #[must_use]
     pub fn new(
-        created_at: NaiveDateTime,
+        created_at: DateTime,
         details: Option<&'a str>,
         from_method: i32,
         to_method: Option<i32>,
@@ -60,8 +60,8 @@ impl<'a> NewRecurringTx<'a> {
         recur_interval: i32,
         recur_value: Option<i32>,
         recur_month: Option<i32>,
-        next_recurring_date: NaiveDate,
-        end_date: Option<NaiveDate>,
+        next_recurring_date: Date,
+        end_date: Option<Date>,
     ) -> Self {
         NewRecurringTx {
             created_at,
@@ -102,9 +102,9 @@ pub struct FullRecurringTx {
     pub recur_interval: i32,
     pub recur_value: Option<i32>,
     pub recur_month: Option<i32>,
-    pub last_recurred_date: Option<NaiveDate>,
-    pub next_recurring_date: NaiveDate,
-    pub end_date: Option<NaiveDate>,
+    pub last_recurred_date: Option<Date>,
+    pub next_recurring_date: Date,
+    pub end_date: Option<Date>,
     pub is_paused: bool,
     pub tags: Vec<Tag>,
 }
@@ -128,7 +128,7 @@ impl RecurringTx {
     }
 
     /// All non-paused rules whose next occurrence is already due
-    pub fn get_due(today: NaiveDate, db_conn: &mut impl ConnCache) -> Result<Vec<Self>, Error> {
+    pub fn get_due(today: Date, db_conn: &mut impl ConnCache) -> Result<Vec<Self>, Error> {
         use crate::schema::recurring_txs::dsl::{is_paused, next_recurring_date, recurring_txs};
 
         recurring_txs
@@ -140,8 +140,8 @@ impl RecurringTx {
 
     pub fn update_schedule(
         id_num: i32,
-        last: Option<NaiveDate>,
-        next: NaiveDate,
+        last: Option<Date>,
+        next: Date,
         db_conn: &mut impl ConnCache,
     ) -> Result<usize, Error> {
         use crate::schema::recurring_txs::dsl::{
@@ -303,7 +303,7 @@ impl FullRecurringTx {
         }
 
         vec![
-            self.next_recurring_date.format("%Y-%m-%d").to_string(),
+            self.next_recurring_date.strftime("%Y-%m-%d").to_string(),
             self.frequency_label(),
             self.details.clone().unwrap_or_default(),
             method,

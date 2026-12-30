@@ -1,5 +1,6 @@
 use anyhow::{Result, anyhow};
-use chrono::{Days, Local, Months, NaiveDate, NaiveTime};
+use jiff::civil::{Date, Time};
+use jiff::{ToSpan, ZonedDateTime};
 use rex_db::ConnCache;
 use rex_db::models::{
     Balance, DateNature, FetchNature, NewRecurringTx, NewSearch, NewTx, RecurrenceFrequency, Tx,
@@ -8,12 +9,12 @@ use rex_db::models::{
 use rex_shared::models::{Dollar, LAST_POSSIBLE_TIME};
 
 use crate::modifier::first_occurrence_on_or_after;
-use crate::utils::{month_name_to_num, parse_amount_nature_cent, weekday_name_to_num};
+use crate::utils::{month_name_to_num, parse_amount_nature_cent, parse_date, weekday_name_to_num};
 
-pub(crate) fn tidy_balances(date: NaiveDate, db_conn: &mut impl ConnCache) -> Result<()> {
+pub(crate) fn tidy_balances(date: Date, db_conn: &mut impl ConnCache) -> Result<()> {
     let balance = Balance::get_highest_date(db_conn)?;
 
-    let max_date = NaiveDate::from_ymd_opt(balance.year, balance.month as u32, 1).unwrap();
+    let max_date = Date::new(balance.year.try_into()?, balance.month.try_into()?, 1)?;
 
     tidy_recursive(max_date, date, db_conn)?;
 
@@ -37,11 +38,7 @@ pub(crate) fn tidy_balances(date: NaiveDate, db_conn: &mut impl ConnCache) -> Re
 }
 
 /// Recursively tidy balances from the given date to the max date
-fn tidy_recursive(
-    max_date: NaiveDate,
-    date: NaiveDate,
-    db_conn: &mut impl ConnCache,
-) -> Result<()> {
+fn tidy_recursive(max_date: Date, date: Date, db_conn: &mut impl ConnCache) -> Result<()> {
     let nature = FetchNature::Monthly;
 
     let txs = Tx::get_txs(date, nature, db_conn)?;
@@ -87,8 +84,9 @@ fn tidy_recursive(
         to_insert.insert(db_conn)?;
     }
 
-    if date <= max_date {
-        let next_date = date + Months::new(1);
+    if date <= max_date
+        && let Ok(next_date) = date.checked_add(1.month())
+    {
         tidy_recursive(max_date, next_date, db_conn)?;
     }
 
@@ -104,14 +102,14 @@ pub fn parse_tx_fields<'a>(
     tx_type: &'a str,
     db_conn: &impl ConnCache,
 ) -> Result<NewTx<'a>> {
-    let date = date.parse::<NaiveDate>()?;
+    let date = parse_date(date)?;
 
-    let local_now = Local::now().naive_local();
+    let local_now = ZonedDateTime::now().datetime();
 
     let new_date = if date == local_now.date() {
         local_now
     } else {
-        date.and_time(NaiveTime::MIN)
+        date.to_datetime(Time::midnight())
     };
 
     let details = if details.is_empty() {
@@ -148,7 +146,7 @@ pub fn parse_recurring_tx_fields<'a>(
     end_date: &'a str,
     db_conn: &impl ConnCache,
 ) -> Result<NewRecurringTx<'a>> {
-    let start_date = date.parse::<NaiveDate>()?;
+    let start_date = parse_date(date)?;
 
     let details = if details.is_empty() {
         None
@@ -178,7 +176,7 @@ pub fn parse_recurring_tx_fields<'a>(
         RecurrenceFrequency::Monthly => (Some(recur_value.parse::<i32>()?), None),
         RecurrenceFrequency::Yearly => (
             Some(recur_value.parse::<i32>()?),
-            Some(month_name_to_num(recur_month)? as i32),
+            Some(month_name_to_num(recur_month)?.into()),
         ),
     };
 
@@ -188,10 +186,10 @@ pub fn parse_recurring_tx_fields<'a>(
     let end_date = if end_date.is_empty() {
         None
     } else {
-        Some(end_date.parse::<NaiveDate>()?)
+        Some(parse_date(end_date)?)
     };
 
-    let created_at = Local::now().naive_local();
+    let created_at = ZonedDateTime::now().datetime();
 
     Ok(NewRecurringTx::new(
         created_at,
@@ -226,15 +224,16 @@ pub fn parse_search_fields<'a>(
 
         match split_date.len() {
             1 => {
-                let year = split_date[0].parse::<i32>()?;
+                let year = split_date[0].parse::<i16>()?;
 
-                let start_date = NaiveDate::from_ymd_opt(year, 1, 1)
-                    .ok_or_else(|| anyhow!("{year} is an invalid year"))?
-                    .and_time(NaiveTime::MIN);
+                let start_date =
+                    Date::new(year, 1, 1).map_err(|_| anyhow!("{year} is an invalid year"))?;
 
-                let end_date = NaiveDate::from_ymd_opt(year + 1, 1, 1)
-                    .ok_or_else(|| anyhow!("{year} is an invalid year"))?
-                    .and_time(LAST_POSSIBLE_TIME);
+                let end_date = start_date
+                    .saturating_add(1.year())
+                    .to_datetime(LAST_POSSIBLE_TIME);
+
+                let start_date = start_date.to_datetime(Time::midnight());
 
                 Some(DateNature::ByYear {
                     start_date,
@@ -242,16 +241,16 @@ pub fn parse_search_fields<'a>(
                 })
             }
             2 => {
-                let year = split_date[0].parse::<i32>()?;
-                let month = split_date[1].parse::<u32>()?;
+                let year = split_date[0].parse::<i16>()?;
+                let month = split_date[1].parse::<i8>()?;
 
-                let start_date = NaiveDate::from_ymd_opt(year, month, 1)
-                    .ok_or_else(|| anyhow!("{year} or {month} value is invalid"))?;
+                let start_date = Date::new(year, month, 1)
+                    .map_err(|_| anyhow!("{year} or {month} value is invalid"))?;
 
-                let end_date = start_date + Months::new(1) - Days::new(1);
+                let end_date = start_date.last_of_month();
 
-                let start_date = start_date.and_time(NaiveTime::MIN);
-                let end_date = end_date.and_time(LAST_POSSIBLE_TIME);
+                let start_date = start_date.to_datetime(Time::midnight());
+                let end_date = end_date.to_datetime(LAST_POSSIBLE_TIME);
 
                 Some(DateNature::ByMonth {
                     start_date,
@@ -259,7 +258,7 @@ pub fn parse_search_fields<'a>(
                 })
             }
             3 => {
-                let date = date.parse::<NaiveDate>()?.and_time(NaiveTime::MIN);
+                let date = parse_date(date)?.to_datetime(Time::midnight());
                 Some(DateNature::Exact(date))
             }
             _ => None,

@@ -1,4 +1,4 @@
-use chrono::{Datelike, Local};
+use jiff::ZonedDateTime;
 use std::fs;
 
 use crate::common::{add_tx, create_test_db};
@@ -40,8 +40,8 @@ fn activity_view_after_add_tx() {
         "Tag",
     );
 
-    // Activity date is Local::now(), so query the current month
-    let now = Local::now().naive_local();
+    // Activity date is ZonedDateTime::now(), so query the current month
+    let now = ZonedDateTime::now().datetime();
     let month_names = [
         "January",
         "February",
@@ -56,7 +56,7 @@ fn activity_view_after_add_tx() {
         "November",
         "December",
     ];
-    let month = month_names[now.month0() as usize];
+    let month = month_names[now.month() as usize - 1];
     let year = now.year().to_string();
 
     let view = db_conn.get_activity_view_with_str(month, &year).unwrap();
@@ -103,7 +103,7 @@ fn activity_view_edit_has_extra_field() {
     .unwrap();
     db_conn.edit_tx(&old_tx, new_tx, "A").unwrap();
 
-    let now = Local::now().naive_local();
+    let now = ZonedDateTime::now().datetime();
     let month_names = [
         "January",
         "February",
@@ -118,7 +118,7 @@ fn activity_view_edit_has_extra_field() {
         "November",
         "December",
     ];
-    let month = month_names[now.month0() as usize];
+    let month = month_names[now.month() as usize - 1];
     let year = now.year().to_string();
 
     let view = db_conn.get_activity_view_with_str(month, &year).unwrap();
@@ -156,7 +156,7 @@ fn activity_view_get_table_returns_formatted() {
         "Tag",
     );
 
-    let now = Local::now().naive_local();
+    let now = ZonedDateTime::now().datetime();
     let month_names = [
         "January",
         "February",
@@ -171,7 +171,7 @@ fn activity_view_get_table_returns_formatted() {
         "November",
         "December",
     ];
-    let month = month_names[now.month0() as usize];
+    let month = month_names[now.month() as usize - 1];
     let year = now.year().to_string();
 
     let view = db_conn.get_activity_view_with_str(month, &year).unwrap();
@@ -196,7 +196,7 @@ fn activity_view_position_swap_has_extra_field() {
     let file_name = "test_activity_swap.sqlite";
     let mut db_conn = create_test_db(file_name);
 
-    use chrono::NaiveDate;
+    use jiff::civil;
     use rex_app::conn::FetchNature;
 
     add_tx(
@@ -220,13 +220,13 @@ fn activity_view_position_swap_has_extra_field() {
         "B",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
     let mut tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
     db_conn.swap_tx_position(0, 1, &mut tx_view).unwrap();
 
-    let now = Local::now().naive_local();
+    let now = ZonedDateTime::now().datetime();
     let month_names = [
         "January",
         "February",
@@ -241,7 +241,7 @@ fn activity_view_position_swap_has_extra_field() {
         "November",
         "December",
     ];
-    let month = month_names[now.month0() as usize];
+    let month = month_names[now.month() as usize - 1];
     let year = now.year().to_string();
 
     let view = db_conn.get_activity_view_with_str(month, &year).unwrap();
