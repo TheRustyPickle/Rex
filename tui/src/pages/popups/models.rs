@@ -378,9 +378,7 @@ impl PopupType {
 
     pub fn get_deletion_choice(&self) -> Option<DeletionChoices> {
         match self {
-            PopupType::Choice(choice) => {
-                DeletionChoices::from_repr(choice.table.state.selected().unwrap())
-            }
+            PopupType::Choice(choice) => DeletionChoices::from_repr(choice.table.state.selected()?),
             _ => None,
         }
     }
@@ -425,9 +423,7 @@ impl PopupType {
 
     pub fn get_config_choice(&self) -> Option<ConfigChoices> {
         match self {
-            PopupType::Choice(choice) => {
-                ConfigChoices::from_repr(choice.table.state.selected().unwrap())
-            }
+            PopupType::Choice(choice) => ConfigChoices::from_repr(choice.table.state.selected()?),
             _ => None,
         }
     }
@@ -492,7 +488,7 @@ impl PopupType {
     pub fn get_new_path_choice(&self) -> Option<NewPathChoices> {
         match self {
             PopupType::NewPaths(new_paths) => {
-                NewPathChoices::from_repr(new_paths.table.state.selected().unwrap())
+                NewPathChoices::from_repr(new_paths.table.state.selected()?)
             }
             _ => None,
         }
@@ -574,7 +570,7 @@ impl PopupType {
     pub fn get_choice_method(&self) -> Option<String> {
         match self {
             PopupType::Choice(choice) => {
-                let selected = choice.table.state.selected().unwrap();
+                let selected = choice.table.state.selected()?;
                 Some(choice.choices[selected].text.clone())
             }
             _ => None,
@@ -616,7 +612,7 @@ impl PopupType {
     pub fn get_choice_tag(&self) -> Option<String> {
         match self {
             PopupType::Choice(choice) => {
-                let selected = choice.table.state.selected().unwrap();
+                let selected = choice.table.state.selected()?;
                 Some(choice.choices[selected].text.clone())
             }
             _ => None,

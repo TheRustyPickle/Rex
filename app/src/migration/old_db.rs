@@ -1,4 +1,4 @@
-use anyhow::{Error, Result};
+use anyhow::{Context, Error, Result};
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::{Integer, Text};
@@ -77,19 +77,19 @@ struct OldActivityTx {
 pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<()> {
     let mut columns: Vec<ColumnInfo> = sql_query("PRAGMA table_info(balance_all);")
         .load(old_db_conn.conn())
-        .expect("Failed to fetch column info");
+        .context("Failed to fetch column info")?;
 
     let rows: Vec<OldTx> = sql_query("SELECT * FROM tx_all ORDER BY date, id_num;")
         .load(old_db_conn.conn())
-        .expect("Failed to fetch tx info");
+        .context("Failed to fetch tx info")?;
 
     let activities: Vec<OldActivity> = sql_query("SELECT * FROM activities;")
         .load(old_db_conn.conn())
-        .expect("Failed to fetch activity info");
+        .context("Failed to fetch activity info")?;
 
     let activity_txs: Vec<OldActivityTx> = sql_query("SELECT * FROM activity_txs;")
         .load(old_db_conn.conn())
-        .expect("Failed to fetch activity info");
+        .context("Failed to fetch activity info")?;
 
     if !columns.is_empty() {
         columns.remove(0);
