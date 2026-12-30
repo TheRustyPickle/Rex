@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_db::ConnCache;
 use std::fs;
@@ -66,17 +66,11 @@ fn chart_view_date_bounds() {
     assert!(!chart.is_empty());
     assert_eq!(chart.len(), 3);
 
-    assert_eq!(
-        chart.start_date(),
-        NaiveDate::from_ymd_opt(2024, 3, 5).unwrap()
-    );
-    assert_eq!(
-        chart.end_date(),
-        NaiveDate::from_ymd_opt(2024, 3, 25).unwrap()
-    );
+    assert_eq!(chart.start_date(), civil::date(2024, 3, 5));
+    assert_eq!(chart.end_date(), civil::date(2024, 3, 25));
 
-    assert!(chart.contains_date(&NaiveDate::from_ymd_opt(2024, 3, 15).unwrap()));
-    assert!(!chart.contains_date(&NaiveDate::from_ymd_opt(2024, 3, 10).unwrap()));
+    assert!(chart.contains_date(&civil::date(2024, 3, 15)));
+    assert!(!chart.contains_date(&civil::date(2024, 3, 10)));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();
@@ -170,11 +164,8 @@ fn chart_view_single_tx() {
 
     assert_eq!(chart.len(), 1);
     assert_eq!(chart.start_date(), chart.end_date());
-    assert_eq!(
-        chart.start_date(),
-        NaiveDate::from_ymd_opt(2024, 9, 1).unwrap()
-    );
-    assert!(chart.contains_date(&NaiveDate::from_ymd_opt(2024, 9, 1).unwrap()));
+    assert_eq!(chart.start_date(), civil::date(2024, 9, 1));
+    assert!(chart.contains_date(&civil::date(2024, 9, 1)));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();

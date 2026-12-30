@@ -1,4 +1,4 @@
-use chrono::{Duration, Local, Months, NaiveDate};
+use jiff::{ToSpan, ZonedDateTime, civil};
 use rex_db::ConnCache;
 use rex_db::models::{RecurrenceFrequency, TxType};
 use strum::IntoEnumIterator;
@@ -7,7 +7,7 @@ use crate::conn::MutDbConn;
 use crate::ui_helper::{
     DateType, Field, Output, StepType, SteppingError, VerifierError, get_best_match,
 };
-use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES};
+use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES, parse_date};
 
 pub struct Stepper<'a> {
     conn: MutDbConn<'a>,
@@ -29,24 +29,28 @@ impl<'a> Stepper<'a> {
         match verify_status {
             Ok(data) => match data {
                 Output::Nothing(_) => {
-                    let current_date = Local::now().naive_local();
+                    let current_date = ZonedDateTime::now().datetime();
 
                     match date_type {
-                        DateType::Exact => *user_date = current_date.format("%Y-%m-%d").to_string(),
-                        DateType::Monthly => *user_date = current_date.format("%Y-%m").to_string(),
-                        DateType::Yearly => *user_date = current_date.format("%Y").to_string(),
+                        DateType::Exact => {
+                            *user_date = current_date.strftime("%Y-%m-%d").to_string()
+                        }
+                        DateType::Monthly => {
+                            *user_date = current_date.strftime("%Y-%m").to_string()
+                        }
+                        DateType::Yearly => *user_date = current_date.strftime("%Y").to_string(),
                     }
                 }
                 Output::Accepted(_) => match date_type {
                     DateType::Exact => {
-                        let mut current_date =
-                            NaiveDate::parse_from_str(user_date, "%Y-%m-%d").unwrap();
+                        let mut current_date = parse_date(user_date).unwrap();
+
                         match step_type {
                             StepType::StepUp => {
-                                current_date += Duration::days(1);
+                                current_date = current_date.saturating_add(1.day());
                             }
                             StepType::StepDown => {
-                                current_date -= Duration::days(1);
+                                current_date = current_date.saturating_sub(1.day());
                             }
                         }
                         *user_date = current_date.to_string();
@@ -55,23 +59,22 @@ impl<'a> Stepper<'a> {
                         let split_date = user_date
                             .split('-')
                             .map(|s| s.parse().unwrap())
-                            .collect::<Vec<u16>>();
+                            .collect::<Vec<i16>>();
 
                         let month = split_date[1];
                         let year = split_date[0];
 
-                        let mut current_date =
-                            NaiveDate::from_ymd_opt(year.into(), month.into(), 1).unwrap();
+                        let mut current_date = civil::date(year, month as i8, 1);
 
                         match step_type {
                             StepType::StepUp => {
-                                current_date = current_date + Months::new(1);
+                                current_date = current_date.saturating_add(1.month());
                             }
                             StepType::StepDown => {
-                                current_date = current_date - Months::new(1);
+                                current_date = current_date.saturating_sub(1.month());
                             }
                         }
-                        *user_date = current_date.format("%Y-%m").to_string();
+                        *user_date = current_date.strftime("%Y-%m").to_string();
                     }
                     DateType::Yearly => {
                         let mut int_year: u16 = user_date.parse().unwrap();

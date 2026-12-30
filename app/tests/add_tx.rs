@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::{DbConn, FetchNature};
 use rex_app::modifier::parse_tx_fields;
 use rex_db::ConnCache;
@@ -92,14 +92,14 @@ fn add_tx_test() {
     ];
 
     let date_list = [
-        NaiveDate::from_ymd_opt(2022, 7, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 8, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 9, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 10, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 10, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 10, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 10, 1).unwrap(),
-        NaiveDate::from_ymd_opt(2022, 11, 1).unwrap(),
+        civil::date(2022, 7, 1),
+        civil::date(2022, 8, 1),
+        civil::date(2022, 9, 1),
+        civil::date(2022, 10, 1),
+        civil::date(2022, 10, 1),
+        civil::date(2022, 10, 1),
+        civil::date(2022, 10, 1),
+        civil::date(2022, 11, 1),
     ];
 
     let balance_list = [
@@ -149,7 +149,7 @@ fn add_tx_test() {
     }
 
     // Verify individual tx fields after all inserts — October has 4 txs
-    let oct = NaiveDate::from_ymd_opt(2022, 10, 1).unwrap();
+    let oct = civil::date(2022, 10, 1);
     let oct_txs = db_conn
         .fetch_txs_with_date(oct, FetchNature::Monthly)
         .unwrap();
@@ -175,7 +175,7 @@ fn add_tx_test() {
     assert_eq!(tx3.tags[0].name, "Rent");
 
     // July's single tx
-    let jul = NaiveDate::from_ymd_opt(2022, 7, 1).unwrap();
+    let jul = civil::date(2022, 7, 1);
     let jul_txs = db_conn
         .fetch_txs_with_date(jul, FetchNature::Monthly)
         .unwrap();
@@ -226,7 +226,7 @@ fn add_tx_yearly_fetch() {
         "C",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 1, 1).unwrap();
+    let date = civil::date(2024, 1, 1);
     let yearly = db_conn
         .fetch_txs_with_date(date, FetchNature::Yearly)
         .unwrap();
@@ -272,7 +272,7 @@ fn add_tx_all_fetch() {
         "C",
     );
 
-    let date = NaiveDate::from_ymd_opt(2023, 6, 1).unwrap();
+    let date = civil::date(2023, 6, 1);
     let all = db_conn.fetch_txs_with_date(date, FetchNature::All).unwrap();
     assert_eq!(all.len(), 3);
 
@@ -318,7 +318,7 @@ fn add_tx_multiple_methods_balance_independently() {
         "Food",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 3, 1).unwrap();
+    let date = civil::date(2024, 3, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -358,7 +358,7 @@ fn add_tx_transfer_sets_to_method() {
         "Move",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 4, 1).unwrap();
+    let date = civil::date(2024, 4, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -393,7 +393,7 @@ fn add_tx_to_array_search_format_differs() {
         "TestTag",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 5, 1).unwrap();
+    let date = civil::date(2024, 5, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();

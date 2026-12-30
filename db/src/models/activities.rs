@@ -1,6 +1,7 @@
-use chrono::{Datelike, Days, Local, Months, NaiveDate, NaiveDateTime, NaiveTime};
 use diesel::prelude::*;
 use diesel::result::Error;
+use jiff::ZonedDateTime;
+use jiff::civil::{Date, DateTime, Time};
 use rex_shared::models::LAST_POSSIBLE_TIME;
 
 use crate::ConnCache;
@@ -10,7 +11,7 @@ use crate::schema::activities;
 #[derive(Clone, Queryable, Selectable, Insertable)]
 #[diesel(table_name = activities)]
 pub struct NewActivity {
-    date: NaiveDateTime,
+    date: DateTime,
     activity_type: String,
 }
 
@@ -18,7 +19,7 @@ pub struct NewActivity {
 #[diesel(table_name = activities)]
 pub struct Activity {
     pub id: i32,
-    date: NaiveDateTime,
+    date: DateTime,
     pub activity_type: String,
 }
 
@@ -30,7 +31,7 @@ pub struct ActivityWithTxs {
 impl NewActivity {
     #[must_use]
     pub fn new(activity_type: ActivityNature) -> Self {
-        let now = Local::now().naive_local();
+        let now = ZonedDateTime::now().datetime();
 
         Self {
             date: now,
@@ -50,7 +51,7 @@ impl NewActivity {
 
 impl Activity {
     #[must_use]
-    pub fn new(date: NaiveDateTime, activity_type: ActivityNature, id: i32) -> Self {
+    pub fn new(date: DateTime, activity_type: ActivityNature, id: i32) -> Self {
         Self {
             id,
             date,
@@ -68,17 +69,17 @@ impl Activity {
     }
 
     pub fn get_activities(
-        d: NaiveDate,
+        d: Date,
         db_conn: &mut impl ConnCache,
     ) -> Result<Vec<ActivityWithTxs>, Error> {
         use crate::schema::activities::dsl as act;
         use crate::schema::activity_txs::dsl as tx;
 
-        let start_date = NaiveDate::from_ymd_opt(d.year(), d.month(), 1).unwrap();
-        let end_date = start_date + Months::new(1) - Days::new(1);
+        let start_date = d.first_of_month();
+        let end_date = start_date.last_of_month();
 
-        let start_date = start_date.and_time(NaiveTime::MIN);
-        let end_date = end_date.and_time(LAST_POSSIBLE_TIME);
+        let start_date = start_date.to_datetime(Time::midnight());
+        let end_date = end_date.to_datetime(LAST_POSSIBLE_TIME);
 
         let results: Vec<(Activity, ActivityTx)> = act::activities
             .inner_join(tx::activity_txs.on(tx::activity_num.eq(act::id)))
@@ -115,7 +116,7 @@ impl Activity {
     pub fn to_array(&self) -> Vec<String> {
         let activity_type: ActivityNature = self.activity_type.as_str().into();
         vec![
-            self.date.format("%a %d %I:%M %p").to_string(),
+            self.date.strftime("%a %d %I:%M %p").to_string(),
             activity_type.to_string(),
         ]
     }

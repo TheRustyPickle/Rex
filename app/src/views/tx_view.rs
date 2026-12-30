@@ -1,5 +1,5 @@
 use anyhow::Result;
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_db::ConnCache;
 pub use rex_db::models::FullTx;
 use rex_db::models::{Balance, FetchNature, TxMethod, TxType};
@@ -25,7 +25,7 @@ pub(crate) struct TxView {
 pub struct TxViewGroup(pub(crate) Vec<TxView>);
 
 pub(crate) fn get_txs(
-    date: NaiveDate,
+    date: Date,
     nature: FetchNature,
     db_conn: &mut impl ConnCache,
 ) -> Result<TxViewGroup> {

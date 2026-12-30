@@ -1,7 +1,7 @@
-use chrono::{Datelike, Months, NaiveDate};
 use diesel::prelude::*;
 use diesel::result::Error;
 use diesel::upsert::excluded;
+use jiff::{ToSpan, civil::Date};
 use rex_shared::models::Cent;
 use std::collections::{HashMap, HashSet};
 
@@ -71,13 +71,13 @@ impl Balance {
     }
 
     pub fn get_balance_map(
-        date: NaiveDate,
+        date: Date,
         db_conn: &mut impl ConnCache,
     ) -> Result<HashMap<i32, Self>, Error> {
         use crate::schema::balances::dsl::{balances, is_final_balance, method_id, month, year};
 
-        let date_year = date.year();
-        let date_month = date.month() as i32;
+        let date_year = i32::from(date.year());
+        let date_month = i32::from(date.month());
 
         let tx_method_ids: Vec<i32> = db_conn.cache().tx_methods.keys().copied().collect();
 
@@ -106,7 +106,7 @@ impl Balance {
     }
 
     pub fn get_balance(
-        date: NaiveDate,
+        date: Date,
         nature: FetchNature,
         db_conn: &mut impl ConnCache,
     ) -> Result<Vec<Self>, Error> {
@@ -118,8 +118,8 @@ impl Balance {
             pending_balance_tx_methods.insert(key);
         }
 
-        let date_year = date.year();
-        let mut date_month = date.month() as i32;
+        let date_year = i32::from(date.year());
+        let mut date_month = i32::from(date.month());
 
         if let FetchNature::Yearly = nature {
             date_month = 1;
@@ -164,7 +164,7 @@ impl Balance {
 
     /// The last non-final balance of every method before the given date
     pub fn get_last_balance(
-        date: NaiveDate,
+        date: Date,
         nature: FetchNature,
         db_conn: &mut impl ConnCache,
     ) -> Result<HashMap<i32, Cent>, Error> {
@@ -173,7 +173,7 @@ impl Balance {
         let mut ongoing_date = date;
 
         if let FetchNature::Yearly = nature {
-            ongoing_date = NaiveDate::from_ymd_opt(date.year(), 1, 1).unwrap();
+            ongoing_date = date.first_of_year();
         }
 
         let mut found_method_balances = HashMap::new();
@@ -197,10 +197,10 @@ impl Balance {
         }
 
         for _ in 0..3 {
-            ongoing_date = ongoing_date - Months::new(1);
+            ongoing_date -= 1.month();
 
-            let date_year = ongoing_date.year();
-            let date_month = ongoing_date.month() as i32;
+            let date_year = i32::from(ongoing_date.year());
+            let date_month = i32::from(ongoing_date.month());
 
             let Some(last_balances) = balances
                 .filter(year.eq(date_year))
@@ -226,7 +226,7 @@ impl Balance {
 
         // Fallback: any method the loop above could not resolve gets its most
         // recent balance recorded before the previous month
-        let date = date - Months::new(1);
+        let date = date - 1.month();
 
         if !pending_balance_tx_methods.is_empty() {
             for mid in pending_balance_tx_methods {
@@ -234,8 +234,9 @@ impl Balance {
                     .filter(method_id.eq(mid))
                     .filter(is_final_balance.eq(false))
                     .filter(
-                        year.lt(date.year())
-                            .or(year.eq(date.year()).and(month.lt(date.month() as i32))),
+                        year.lt(i32::from(date.year())).or(year
+                            .eq(i32::from(date.year()))
+                            .and(month.lt(i32::from(date.month())))),
                     )
                     .order((year.desc(), month.desc()))
                     .select(Self::as_select())

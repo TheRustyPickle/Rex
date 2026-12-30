@@ -4,25 +4,25 @@ members = ["app", "db", "shared", "tui"]
 resolver = "2"
 
 [workspace.dependencies]
-anyhow = "1.0.104"
-chrono = "0.4.45"
-diesel = { version = "2.3.14", default-features = false, features = [
-  "chrono",
+anyhow = "1.0.105"
+diesel = { version = "2.4.1", default-features = false, features = [
+  "jiff",
   "returning_clauses_for_sqlite_3_35",
   "sqlite",
 ] }
+jiff = "1.1.1"
 rex-app = "0.4.0"
 rex-db = "0.4.0"
 rex-shared = "0.4.0"
 strum = "0.28.0"
 strum_macros = "0.28"
-thiserror = "2.0.21"
+thiserror = "2.0.27"
+
+# The profile that 'cargo dist' will build with
+[profile.dist]
+inherits = "release"
 
 [patch.crates-io]
 rex-app = { path = "app" }
 rex-db = { path = "db" }
 rex-shared = { path = "shared" }
-
-# The profile that 'cargo dist' will build with
-[profile.dist]
-inherits = "release"

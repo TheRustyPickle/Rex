@@ -1,6 +1,6 @@
-use chrono::NaiveDateTime;
+use jiff::civil::DateTime;
 use rex_shared::models::Cent;
-use std::fmt::{self, Display};
+use std::fmt;
 use strum_macros::{Display, EnumIter};
 
 #[derive(Clone, Debug, Copy, Display, EnumIter)]
@@ -54,14 +54,14 @@ pub enum FetchNature {
 
 #[derive(Clone, Copy)]
 pub enum DateNature {
-    Exact(NaiveDateTime),
+    Exact(DateTime),
     ByMonth {
-        start_date: NaiveDateTime,
-        end_date: NaiveDateTime,
+        start_date: DateTime,
+        end_date: DateTime,
     },
     ByYear {
-        start_date: NaiveDateTime,
-        end_date: NaiveDateTime,
+        start_date: DateTime,
+        end_date: DateTime,
     },
 }
 
@@ -111,7 +111,7 @@ impl AmountNature {
     }
 }
 
-impl Display for AmountNature {
+impl fmt::Display for AmountNature {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let a = match self {
             AmountNature::Exact(v) => format!("{}", v.dollar()),
@@ -158,12 +158,17 @@ impl From<&str> for AmountType {
     }
 }
 
-#[derive(Clone, Debug, Copy)]
+#[derive(Clone, Debug, Copy, Display)]
 pub enum ActivityNature {
+    #[strum(to_string = "Add Transaction")]
     AddTx,
+    #[strum(to_string = "Edit Transaction")]
     EditTx,
+    #[strum(to_string = "Delete Transaction")]
     DeleteTx,
+    #[strum(to_string = "Search Transaction")]
     SearchTx,
+    #[strum(to_string = "Position Swap")]
     PositionSwap,
 }
 
@@ -188,18 +193,6 @@ impl From<ActivityNature> for String {
             ActivityNature::DeleteTx => "delete_tx".to_string(),
             ActivityNature::SearchTx => "search_tx".to_string(),
             ActivityNature::PositionSwap => "position_swap".to_string(),
-        }
-    }
-}
-
-impl Display for ActivityNature {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            ActivityNature::AddTx => write!(f, "Add Transaction"),
-            ActivityNature::EditTx => write!(f, "Edit Transaction"),
-            ActivityNature::DeleteTx => write!(f, "Delete Transaction"),
-            ActivityNature::SearchTx => write!(f, "Search Transaction"),
-            ActivityNature::PositionSwap => write!(f, "Position Swap"),
         }
     }
 }

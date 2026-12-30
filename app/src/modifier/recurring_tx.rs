@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
-use chrono::{Datelike, Days, Local, Months, NaiveDate, NaiveTime};
+use jiff::civil::{self, Date, Time};
+use jiff::{Error, Span, ZonedDateTime};
 use rex_db::ConnCache;
 use rex_db::models::{
     FullRecurringTx, NewRecurringTx, NewTag, NewTx, RecurrenceFrequency, RecurringTx,
@@ -90,15 +91,15 @@ pub(crate) fn delete_recurring_tx(id: i32, db_conn: &mut impl ConnCache) -> Resu
 
 pub(crate) fn process_one_due_tx(
     rule: &FullRecurringTx,
-    occurrence_date: NaiveDate,
+    occurrence_date: Date,
     db_conn: &mut impl ConnCache,
 ) -> Result<Vec<Tag>> {
-    let local_now = Local::now().naive_local();
+    let local_now = ZonedDateTime::now().datetime();
 
     let date = if occurrence_date == local_now.date() {
         local_now
     } else {
-        occurrence_date.and_time(NaiveTime::MIN)
+        occurrence_date.to_datetime(Time::midnight())
     };
 
     let tx_type_str = rule.tx_type.to_string();
@@ -127,75 +128,70 @@ pub(crate) fn process_one_due_tx(
     Ok(new_tags)
 }
 
-/// Returns the last valid day of `year`-`month`, so a stored day like 31 can be clamped
-/// down for months that don't have it (e.g. February).
-fn last_day_of_month(year: i32, month: u32) -> u32 {
-    let next_month_first = if month == 12 {
-        NaiveDate::from_ymd_opt(year + 1, 1, 1)
-    } else {
-        NaiveDate::from_ymd_opt(year, month + 1, 1)
-    }
-    .unwrap();
-
-    (next_month_first - Days::new(1)).day()
-}
-
 // If day is set to 31 but the month has 28 or 30 days, work with the minimum of the two so it
 // doesn't start pointing to an invalid day of the month.
-fn clamp_day(year: i32, month: u32, day: i32) -> NaiveDate {
-    let clamped_day = (day as u32).min(last_day_of_month(year, month));
+fn clamp_day(year: i16, month: i8, day: i32) -> Date {
+    let last_day = civil::date(year, month, 1).last_of_month();
 
-    NaiveDate::from_ymd_opt(year, month, clamped_day).unwrap()
+    if day >= i32::from(last_day.day()) {
+        last_day
+    } else {
+        civil::date(year, month, day as i8)
+    }
 }
 
-fn step_month(year: i32, month: u32, months_to_add: i32) -> (i32, u32) {
-    let start = NaiveDate::from_ymd_opt(year, month, 1).unwrap();
+/// Adds a span to the date. The interval is an unbounded user input, so anything past the
+/// largest supported date stops there instead of panicking.
+fn add_span(date: Date, span: Result<Span, Error>) -> Date {
+    span.map_or(Date::MAX, |span| date.saturating_add(span))
+}
 
-    let stepped = start
-        .checked_add_months(Months::new(months_to_add as u32))
-        .unwrap();
+fn step_month(date: Date, months_to_add: i32) -> Date {
+    add_span(date.first_of_month(), Span::new().try_months(months_to_add))
+}
 
-    (stepped.year(), stepped.month())
+fn step_year(date: Date, years_to_add: i32) -> Date {
+    add_span(date.first_of_year(), Span::new().try_years(years_to_add))
 }
 
 /// Advances one interval forward from an already-valid occurrence date. `recur_value` must
 /// be `Some` for Weekly/Monthly/Yearly and `recur_month` must be `Some` for Yearly
 pub(crate) fn advance_date(
-    current: NaiveDate,
+    current: Date,
     frequency: RecurrenceFrequency,
     interval: i32,
     recur_value: Option<i32>,
     recur_month: Option<i32>,
-) -> NaiveDate {
+) -> Date {
     match frequency {
-        RecurrenceFrequency::Daily => current + Days::new(interval as u64),
-        RecurrenceFrequency::Weekly => current + Days::new(7 * interval as u64),
+        RecurrenceFrequency::Daily => add_span(current, Span::new().try_days(interval)),
+        RecurrenceFrequency::Weekly => add_span(current, Span::new().try_weeks(interval)),
         RecurrenceFrequency::Monthly => {
-            let (year, month) = step_month(current.year(), current.month(), interval);
-            clamp_day(year, month, recur_value.unwrap())
+            let stepped = step_month(current, interval);
+            clamp_day(stepped.year(), stepped.month(), recur_value.unwrap())
         }
         RecurrenceFrequency::Yearly => clamp_day(
-            current.year() + interval,
-            recur_month.unwrap() as u32,
+            step_year(current, interval).year(),
+            recur_month.unwrap() as i8,
             recur_value.unwrap(),
         ),
     }
 }
 
 pub(crate) fn first_occurrence_on_or_after(
-    start: NaiveDate,
+    start: Date,
     frequency: RecurrenceFrequency,
     recur_value: Option<i32>,
     recur_month: Option<i32>,
-) -> NaiveDate {
+) -> Date {
     match frequency {
         RecurrenceFrequency::Daily => start,
         RecurrenceFrequency::Weekly => {
             let target_weekday = recur_value.unwrap();
-            let start_weekday = start.weekday().num_days_from_sunday() as i32;
+            let start_weekday: i32 = start.weekday().to_sunday_zero_offset().into();
             let days_to_add = (target_weekday - start_weekday).rem_euclid(7);
 
-            start + Days::new(days_to_add as u64)
+            add_span(start, Span::new().try_days(days_to_add))
         }
         RecurrenceFrequency::Monthly => {
             let target_this_month = clamp_day(start.year(), start.month(), recur_value.unwrap());
@@ -203,18 +199,18 @@ pub(crate) fn first_occurrence_on_or_after(
             if target_this_month >= start {
                 target_this_month
             } else {
-                let (year, month) = step_month(start.year(), start.month(), 1);
-                clamp_day(year, month, recur_value.unwrap())
+                let stepped = step_month(start, 1);
+                clamp_day(stepped.year(), stepped.month(), recur_value.unwrap())
             }
         }
         RecurrenceFrequency::Yearly => {
-            let month = recur_month.unwrap() as u32;
+            let month = recur_month.unwrap() as i8;
             let target_this_year = clamp_day(start.year(), month, recur_value.unwrap());
 
             if target_this_year >= start {
                 target_this_year
             } else {
-                clamp_day(start.year() + 1, month, recur_value.unwrap())
+                clamp_day(step_year(start, 1).year(), month, recur_value.unwrap())
             }
         }
     }
@@ -222,10 +218,12 @@ pub(crate) fn first_occurrence_on_or_after(
 
 #[cfg(test)]
 mod tests {
+    use jiff::ToSpan;
+
     use super::*;
 
-    fn date(year: i32, month: u32, day: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    fn date(year: i16, month: i8, day: i8) -> Date {
+        civil::date(year, month, day)
     }
 
     #[test]
@@ -257,7 +255,7 @@ mod tests {
             start,
             RecurrenceFrequency::Weekly,
             2,
-            Some(start.weekday().num_days_from_sunday() as i32),
+            Some(start.weekday().to_sunday_zero_offset().into()),
             None,
         );
         assert_eq!(next, date(2026, 2, 11));
@@ -291,9 +289,24 @@ mod tests {
     }
 
     #[test]
+    fn advance_date_stops_at_the_largest_date_on_huge_intervals() {
+        let start = date(2026, 1, 15);
+
+        for (frequency, value, month) in [
+            (RecurrenceFrequency::Daily, None, None),
+            (RecurrenceFrequency::Weekly, Some(4), None),
+            (RecurrenceFrequency::Monthly, Some(31), None),
+            (RecurrenceFrequency::Yearly, Some(31), Some(12)),
+        ] {
+            let next = advance_date(start, frequency, i32::MAX, value, month);
+            assert_eq!(next, Date::MAX);
+        }
+    }
+
+    #[test]
     fn first_occurrence_weekly_start_already_matches() {
         let start = date(2026, 3, 16);
-        let target_weekday = start.weekday().num_days_from_sunday() as i32;
+        let target_weekday: i32 = start.weekday().to_sunday_zero_offset().into();
 
         let first = first_occurrence_on_or_after(
             start,
@@ -309,7 +322,7 @@ mod tests {
         // The start date's own weekday doesn't constrain which day can be chosen - it's
         // just an anchor. Picking a day 2 days ahead in the week should roll forward, not error.
         let start = date(2026, 3, 14);
-        let start_weekday = start.weekday().num_days_from_sunday() as i32;
+        let start_weekday: i32 = start.weekday().to_sunday_zero_offset().into();
         let target_weekday = (start_weekday + 2).rem_euclid(7);
 
         let first = first_occurrence_on_or_after(
@@ -318,13 +331,13 @@ mod tests {
             Some(target_weekday),
             None,
         );
-        assert_eq!(first, start + Days::new(2));
+        assert_eq!(first, start.saturating_add(2.days()));
     }
 
     #[test]
     fn first_occurrence_weekly_wraps_to_next_week_when_day_already_passed() {
         let start = date(2026, 3, 14);
-        let start_weekday = start.weekday().num_days_from_sunday() as i32;
+        let start_weekday: i32 = start.weekday().to_sunday_zero_offset().into();
         // A day that's "behind" in the week relative to start wraps all the way to next week
         let target_weekday = (start_weekday + 6).rem_euclid(7);
 
@@ -334,7 +347,7 @@ mod tests {
             Some(target_weekday),
             None,
         );
-        assert_eq!(first, start + Days::new(6));
+        assert_eq!(first, start.saturating_add(6.days()));
     }
 
     #[test]

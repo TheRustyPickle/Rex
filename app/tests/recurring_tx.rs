@@ -1,4 +1,7 @@
-use chrono::{Datelike, Local, NaiveDate, Weekday};
+use jiff::{
+    ZonedDateTime,
+    civil::{self, Date, Weekday},
+};
 use rex_app::conn::{DbConn, FetchNature};
 use rex_app::modifier::parse_recurring_tx_fields;
 use rex_db::ConnCache;
@@ -14,10 +17,7 @@ mod common;
 /// explicit run must then have nothing left to do.
 fn materialized_count(db_conn: &mut DbConn) -> usize {
     let count = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap()
         .len();
 
@@ -54,7 +54,7 @@ fn add_daily_recurring_tx_shows_up_in_list() {
     assert_eq!(all[0].amount.value(), 500);
     // Start date is in the past, so adding the rule already created its due occurrences
     // and advanced the schedule past today
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     assert_eq!(all[0].last_recurred_date, Some(today));
     assert!(all[0].next_recurring_date > today);
     assert!(!all[0].is_paused);
@@ -87,10 +87,7 @@ fn weekly_recurring_tx_rolls_forward_when_start_date_is_a_different_weekday() {
     )
     .unwrap();
 
-    assert_eq!(
-        new_recurring.next_recurring_date,
-        NaiveDate::from_ymd_opt(2024, 6, 3).unwrap()
-    );
+    assert_eq!(new_recurring.next_recurring_date, civil::date(2024, 6, 3));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();
@@ -119,7 +116,7 @@ fn process_due_recurring_txs_creates_transaction_and_updates_balance() {
 
     let recurring = &db_conn.get_recurring_txs().unwrap()[0];
     assert!(recurring.last_recurred_date.is_some());
-    assert!(recurring.next_recurring_date > NaiveDate::from_ymd_opt(2024, 1, 1).unwrap());
+    assert!(recurring.next_recurring_date > civil::date(2024, 1, 1));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();
@@ -154,10 +151,7 @@ fn process_due_recurring_txs_catches_up_multiple_missed_daily_occurrences() {
     assert!(created > 30);
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
     assert_eq!(tx_view.len(), created);
 
@@ -190,19 +184,16 @@ fn monthly_recurring_tx_clamps_end_of_month_without_drift() {
     materialized_count(&mut db_conn);
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
 
-    let dates: Vec<NaiveDate> = (0..tx_view.len())
+    let dates: Vec<Date> = (0..tx_view.len())
         .map(|i| tx_view.get_tx(i).date.date())
         .collect();
 
-    assert!(dates.contains(&NaiveDate::from_ymd_opt(2024, 1, 31).unwrap()));
-    assert!(dates.contains(&NaiveDate::from_ymd_opt(2024, 2, 29).unwrap()));
-    assert!(dates.contains(&NaiveDate::from_ymd_opt(2024, 3, 31).unwrap()));
+    assert!(dates.contains(&civil::date(2024, 1, 31)));
+    assert!(dates.contains(&civil::date(2024, 2, 29)));
+    assert!(dates.contains(&civil::date(2024, 3, 31)));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();
@@ -238,13 +229,7 @@ fn paused_recurring_tx_is_skipped_by_processing() {
 
     let id = db_conn.get_recurring_txs().unwrap()[0].id;
     db_conn.set_recurring_paused(id, true).unwrap();
-    RecurringTx::update_schedule(
-        id,
-        None,
-        NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-        &mut db_conn,
-    )
-    .unwrap();
+    RecurringTx::update_schedule(id, None, civil::date(2024, 1, 1), &mut db_conn).unwrap();
 
     let created = db_conn.process_due_recurring_txs().unwrap();
     assert_eq!(created, 0);
@@ -337,10 +322,7 @@ fn delete_recurring_tx_keeps_previously_materialized_transactions() {
     assert!(db_conn.get_recurring_txs().unwrap().is_empty());
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
     assert_eq!(tx_view.len(), created);
 
@@ -409,18 +391,15 @@ fn yearly_recurring_tx_across_leap_day() {
     materialized_count(&mut db_conn);
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
 
-    let dates: Vec<NaiveDate> = (0..tx_view.len())
+    let dates: Vec<Date> = (0..tx_view.len())
         .map(|i| tx_view.get_tx(i).date.date())
         .collect();
 
-    assert!(dates.contains(&NaiveDate::from_ymd_opt(2024, 2, 29).unwrap()));
-    assert!(dates.contains(&NaiveDate::from_ymd_opt(2025, 2, 28).unwrap()));
+    assert!(dates.contains(&civil::date(2024, 2, 29)));
+    assert!(dates.contains(&civil::date(2025, 2, 28)));
 
     drop(db_conn);
     fs::remove_file(file_name).unwrap();
@@ -449,36 +428,30 @@ fn weekly_recurring_tx_fires_only_on_the_chosen_weekday() {
     )
     .unwrap();
 
-    assert_eq!(
-        new_recurring.next_recurring_date,
-        NaiveDate::from_ymd_opt(2024, 1, 5).unwrap()
-    );
+    assert_eq!(new_recurring.next_recurring_date, civil::date(2024, 1, 5));
 
     db_conn.add_recurring_tx(new_recurring, "Bills").unwrap();
     let created = materialized_count(&mut db_conn);
     assert!(created > 0);
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
 
-    let dates: Vec<NaiveDate> = (0..tx_view.len())
+    let dates: Vec<Date> = (0..tx_view.len())
         .map(|i| tx_view.get_tx(i).date.date())
         .collect();
 
     assert_eq!(dates.len(), created);
-    assert_eq!(dates[0], NaiveDate::from_ymd_opt(2024, 1, 5).unwrap());
+    assert_eq!(dates[0], civil::date(2024, 1, 5));
 
     for date in &dates {
-        assert_eq!(date.weekday(), Weekday::Fri);
+        assert_eq!(date.weekday(), Weekday::Friday);
     }
 
     // Every occurrence exactly 7 days after the previous one - no drift
     for pair in dates.windows(2) {
-        assert_eq!((pair[1] - pair[0]).num_days(), 7);
+        assert_eq!((pair[1] - pair[0]).get_days(), 7);
     }
 
     drop(db_conn);
@@ -507,33 +480,27 @@ fn biweekly_recurring_tx_spaces_occurrences_two_weeks_apart() {
     )
     .unwrap();
 
-    assert_eq!(
-        new_recurring.next_recurring_date,
-        NaiveDate::from_ymd_opt(2024, 1, 1).unwrap()
-    );
+    assert_eq!(new_recurring.next_recurring_date, civil::date(2024, 1, 1));
 
     db_conn.add_recurring_tx(new_recurring, "Work").unwrap();
     let created = materialized_count(&mut db_conn);
     assert!(created > 0);
 
     let tx_view = db_conn
-        .fetch_txs_with_date(
-            NaiveDate::from_ymd_opt(2024, 1, 1).unwrap(),
-            FetchNature::All,
-        )
+        .fetch_txs_with_date(civil::date(2024, 1, 1), FetchNature::All)
         .unwrap();
 
-    let dates: Vec<NaiveDate> = (0..tx_view.len())
+    let dates: Vec<Date> = (0..tx_view.len())
         .map(|i| tx_view.get_tx(i).date.date())
         .collect();
 
     for date in &dates {
-        assert_eq!(date.weekday(), Weekday::Mon);
+        assert_eq!(date.weekday(), Weekday::Monday);
     }
 
     // Every-2-weeks: exactly 14 days apart, never 7
     for pair in dates.windows(2) {
-        assert_eq!((pair[1] - pair[0]).num_days(), 14);
+        assert_eq!((pair[1] - pair[0]).get_days(), 14);
     }
 
     drop(db_conn);

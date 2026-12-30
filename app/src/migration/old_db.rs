@@ -1,8 +1,9 @@
 use anyhow::{Error, Result};
-use chrono::{Datelike, Months, NaiveDate, NaiveTime};
 use diesel::prelude::*;
 use diesel::sql_query;
 use diesel::sql_types::{Integer, Text};
+use jiff::ToSpan;
+use jiff::civil::Time;
 use rex_db::ConnCache;
 use rex_db::models::{
     Activity, ActivityNature, ActivityTx, ActivityTxTag, Balance, FetchNature, NewTag, NewTx, Tag,
@@ -13,8 +14,7 @@ use std::io::Write;
 
 use crate::conn::{DbConn, MutDbConn};
 use crate::modifier::add_new_tx_methods;
-use crate::utils::parse_amount_nature_cent;
-use crate::utils::split_tags;
+use crate::utils::{parse_amount_nature_cent, parse_date, split_tags};
 
 #[derive(QueryableByName)]
 struct ColumnInfo {
@@ -130,7 +130,7 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
                 from_method = method;
             }
 
-            let date = row.date.parse::<NaiveDate>()?;
+            let date = parse_date(&row.date)?;
 
             if start_date.is_none() || date < start_date.unwrap() {
                 start_date = Some(date);
@@ -150,16 +150,15 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
                 &row.tags,
                 &mut final_balance,
                 &mut mut_db_conn,
-            )
-            .unwrap();
+            )?;
 
             count += 1;
-            write!(handle, "\rTransaction migrated: {count}").unwrap();
-            handle.flush().unwrap();
+            write!(handle, "\rTransaction migrated: {count}")?;
+            handle.flush()?;
         }
 
         for balance in final_balance.values() {
-            balance.update_final_balance(&mut mut_db_conn).unwrap();
+            balance.update_final_balance(&mut mut_db_conn)?;
         }
 
         println!("\nAll transactions migrated successfully");
@@ -172,8 +171,7 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
                 &activity.activity_type,
                 activity.activity_num,
                 &mut mut_db_conn,
-            )
-            .unwrap();
+            )?;
 
             if skipped {
                 skipped_activity_id.insert(activity.activity_num);
@@ -184,8 +182,7 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
                 handle,
                 "\rActivity migrated: {count} Activity skipped: {}",
                 skipped_activity_id.len()
-            )
-            .unwrap();
+            )?;
         }
 
         println!("\nAll activities migrated successfully. Incompatible old activities are skipped");
@@ -198,21 +195,19 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
                 skipped_tx += 1;
                 continue;
             }
-            migrate_activity_tx(tx, &mut mut_db_conn).unwrap();
+            migrate_activity_tx(tx, &mut mut_db_conn)?;
 
             count += 1;
             write!(
                 handle,
                 "\rActivity transactions migrated: {count} Activity transactions skipped: {skipped_tx}"
-            )
-            .unwrap();
+            )?;
         }
 
         write!(
             handle,
             "\rActivity transactions migrated: {count} Activity transactions skipped: {skipped_tx}"
-        )
-        .unwrap();
+        )?;
 
         Ok(())
     })?;
@@ -228,23 +223,23 @@ pub fn start_migration(mut old_db_conn: DbConn, db_conn: &mut DbConn) -> Result<
     if let Some(start_date) = start_date
         && let Some(end_date) = end_date
     {
-        let total_months = (end_date.year() - start_date.year()) * 12
-            + (end_date.month() as i32 - start_date.month() as i32)
+        let total_months = i32::from(end_date.year() - start_date.year()) * 12
+            + i32::from(end_date.month() - start_date.month())
             + 1;
 
-        let mut ongoing_date = start_date - Months::new(1);
+        let mut ongoing_date = start_date - 1.month();
 
         while ongoing_date <= end_date {
             db_conn.fetch_txs_with_date(ongoing_date, FetchNature::Monthly)?;
-            ongoing_date = ongoing_date + Months::new(1);
+            ongoing_date += 1.month();
 
             count += 1;
             write!(
                 handle,
                 "\rTidying up balances. Total: {total_months} Completed: {count}"
-            )
-            .unwrap();
-            handle.flush().unwrap();
+            )?;
+
+            handle.flush()?;
         }
         println!("\nBalances migrated successfully");
     } else {
@@ -267,7 +262,7 @@ fn migrate_tx(
     final_balance: &mut HashMap<i32, Balance>,
     db_conn: &mut impl ConnCache,
 ) -> Result<()> {
-    let date = date.parse::<NaiveDate>()?;
+    let date = parse_date(date)?;
 
     let details = if details.is_empty() {
         None
@@ -277,11 +272,11 @@ fn migrate_tx(
 
     let amount = (amount.parse::<f64>()? * 100.0).round() as i64;
 
-    let from_method = db_conn.cache().get_method_id(from_method).unwrap();
+    let from_method = db_conn.cache().get_method_id(from_method)?;
     let to_method = if to_method.is_empty() {
         None
     } else {
-        Some(db_conn.cache().get_method_id(to_method).unwrap())
+        Some(db_conn.cache().get_method_id(to_method)?)
     };
 
     let mut tag_list = split_tags(tags);
@@ -291,7 +286,7 @@ fn migrate_tx(
     }
 
     let new_tx = NewTx::new(
-        date.and_time(NaiveTime::MIN),
+        date.to_datetime(Time::midnight()),
         details,
         from_method,
         to_method,
@@ -376,8 +371,8 @@ fn migrate_activity(
         return Ok(true);
     }
 
-    let date = date.parse::<NaiveDate>()?;
-    let date = date.and_time(NaiveTime::MIN);
+    let date = parse_date(date)?;
+    let date = date.to_datetime(Time::midnight());
 
     Activity::new(date, activity_type, activity_num).insert(conn)?;
 

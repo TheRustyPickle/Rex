@@ -1,5 +1,4 @@
 use anyhow::Result;
-use chrono::Datelike;
 use rex_db::ConnCache;
 use rex_db::models::{Balance, Tx};
 use std::collections::HashMap;
@@ -14,7 +13,7 @@ pub(crate) fn migrate_to_v1(conn: &mut impl ConnCache) -> Result<()> {
         return Ok(());
     };
 
-    let oldest_month = oldest_tx_date.date().with_day(1).unwrap();
+    let oldest_month = oldest_tx_date.date().first_of_month();
 
     tidy_balances(oldest_month, conn)?;
 

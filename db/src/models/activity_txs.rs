@@ -1,4 +1,3 @@
-use chrono::Datelike;
 use diesel::prelude::*;
 use diesel::result::Error;
 use rex_shared::models::Cent;
@@ -10,6 +9,8 @@ use crate::models::{
     TxMethod, TxType,
 };
 use crate::schema::activity_txs;
+
+const DATE_FORMAT: &str = "%F %T%.f";
 
 #[derive(Clone, Queryable, Selectable, Insertable)]
 pub struct ActivityTx {
@@ -80,7 +81,7 @@ impl NewActivityTx {
 
     #[must_use]
     pub fn new_from_new_tx(tx: &NewTx, activity_num: i32) -> Self {
-        let date = Some(tx.date.to_string());
+        let date = Some(tx.date.strftime(DATE_FORMAT).to_string());
 
         let details = Some(tx.details.unwrap_or_default().to_string());
 
@@ -105,7 +106,7 @@ impl NewActivityTx {
 
     #[must_use]
     pub fn new_from_full_tx(tx: &FullTx, set_display_order: bool, activity_num: i32) -> Self {
-        let date = Some(tx.date.to_string());
+        let date = Some(tx.date.strftime(DATE_FORMAT).to_string());
 
         let details = tx.details.as_ref().map(std::string::ToString::to_string);
 
@@ -139,7 +140,7 @@ impl NewActivityTx {
     pub fn new_from_search_tx(tx: &NewSearch, activity_num: i32) -> Self {
         let date = if let Some(date) = tx.date.as_ref() {
             match date {
-                DateNature::Exact(d) => Some(d.to_string()),
+                DateNature::Exact(d) => Some(d.strftime(DATE_FORMAT).to_string()),
                 DateNature::ByMonth {
                     start_date,
                     end_date: _,
@@ -337,5 +338,27 @@ impl FullActivityTx {
                 .collect::<Vec<String>>()
                 .join(", "),
         ]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+
+    #[test]
+    fn stored_date_is_separated_by_a_space() {
+        let stored =
+            |d| NewActivityTx::new_from_new_tx(&NewTx::new(d, None, 1, None, 1, "Income"), 1).date;
+
+        assert_eq!(
+            stored(date(2024, 6, 5).at(0, 0, 0, 0)).as_deref(),
+            Some("2024-06-05 00:00:00")
+        );
+        assert_eq!(
+            stored(date(2024, 6, 5).at(13, 4, 5, 123_456_789)).as_deref(),
+            Some("2024-06-05 13:04:05.123456789")
+        );
     }
 }

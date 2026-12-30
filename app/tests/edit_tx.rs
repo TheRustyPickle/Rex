@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_app::modifier::parse_tx_fields;
 use rex_db::ConnCache;
@@ -14,7 +14,7 @@ fn edit_income_amount_updates_balance() {
 
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 6, 1).unwrap();
+    let date = civil::date(2024, 6, 1);
 
     let old_tx = add_tx(
         &mut db_conn,
@@ -56,7 +56,7 @@ fn edit_expense_amount_updates_balance() {
 
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 7, 1).unwrap();
+    let date = civil::date(2024, 7, 1);
 
     add_tx(
         &mut db_conn,
@@ -115,7 +115,7 @@ fn edit_income_to_expense_reverses_balance() {
 
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
 
     let old_tx = add_tx(
         &mut db_conn,
@@ -159,7 +159,7 @@ fn edit_change_method_moves_balance() {
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
     let bank_id = db_conn.cache().get_method_id("Bank").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 9, 1).unwrap();
+    let date = civil::date(2024, 9, 1);
 
     // Add income to Cash
     add_tx(
@@ -219,7 +219,7 @@ fn edit_details_preserves_balance() {
 
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 10, 1).unwrap();
+    let date = civil::date(2024, 10, 1);
 
     let old_tx = add_tx(
         &mut db_conn,
@@ -262,7 +262,7 @@ fn edit_tags_changes_only_tags() {
 
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
-    let date = NaiveDate::from_ymd_opt(2024, 11, 1).unwrap();
+    let date = civil::date(2024, 11, 1);
 
     let old_tx = add_tx(
         &mut db_conn,

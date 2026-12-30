@@ -1,14 +1,13 @@
 use std::cmp::Ordering;
 use std::collections::HashSet;
 
-use chrono::NaiveDate;
 use rex_db::ConnCache;
 use rex_db::models::{RecurrenceFrequency, TxType};
 use strum::IntoEnumIterator;
 
 use crate::conn::MutDbConn;
 use crate::ui_helper::{DateType, Field, Output, VerifierError, get_best_match};
-use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES};
+use crate::utils::{MONTH_NAMES, WEEKDAY_NAMES, parse_date};
 
 pub struct Verifier<'a> {
     conn: MutDbConn<'a>,
@@ -132,6 +131,7 @@ impl<'a> Verifier<'a> {
             DateType::Exact => {
                 if split_date[1].len() != 2 {
                     let unwrapped_month = int_month.unwrap();
+
                     if unwrapped_month < 10 {
                         *user_date =
                             format!("{}-0{unwrapped_month}-{}", split_date[0], split_date[2]);
@@ -144,6 +144,7 @@ impl<'a> Verifier<'a> {
             }
             DateType::Monthly => {
                 let unwrapped_month = int_month.unwrap();
+
                 if split_date[1].len() != 2 {
                     if unwrapped_month < 10 {
                         *user_date = format!("{}-0{unwrapped_month}", split_date[0]);
@@ -161,6 +162,7 @@ impl<'a> Verifier<'a> {
         // leading 0, anything above 31 is clamped to 31
         if let DateType::Exact = date_type {
             let unwrapped_day = int_day.unwrap();
+
             if split_date[2].len() != 2 {
                 if unwrapped_day < 10 {
                     *user_date = format!("{}-{}-0{unwrapped_day}", split_date[0], split_date[1]);
@@ -176,6 +178,7 @@ impl<'a> Verifier<'a> {
         match date_type {
             DateType::Exact => {
                 let unwrapped_month = int_month.unwrap();
+
                 if !(1..=12).contains(&unwrapped_month) {
                     if unwrapped_month < 1 {
                         *user_date = format!("{}-01-{}", split_date[0], split_date[2]);
@@ -188,6 +191,7 @@ impl<'a> Verifier<'a> {
             }
             DateType::Monthly => {
                 let unwrapped_month = int_month.unwrap();
+
                 if !(1..=12).contains(&unwrapped_month) {
                     if unwrapped_month < 1 {
                         *user_date = format!("{}-01", split_date[0]);
@@ -204,6 +208,7 @@ impl<'a> Verifier<'a> {
         // Clamp the day into 01-31
         if let DateType::Exact = date_type {
             let unwrapped_day = int_day.unwrap();
+
             if !(1..=31).contains(&unwrapped_day) {
                 if unwrapped_day < 1 {
                     *user_date = format!("{}-{}-01", split_date[0], split_date[1]);
@@ -218,8 +223,7 @@ impl<'a> Verifier<'a> {
         // Months have fewer than 31 days at times, so the day still has to be
         // validated against the calendar
         if let DateType::Exact = date_type {
-            NaiveDate::parse_from_str(user_date, "%Y-%m-%d")
-                .map_err(|_| VerifierError::NonExistingDate)?;
+            parse_date(user_date).map_err(|_| VerifierError::NonExistingDate)?;
         }
 
         Ok(Output::Accepted(Field::Date))

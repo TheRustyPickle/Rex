@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_db::ConnCache;
 use std::fs;
@@ -14,7 +14,7 @@ fn delete_income_reverses_balance() {
     let mut db_conn = create_test_db(file_name);
     let cash_id = db_conn.cache().get_method_id("Cash").unwrap();
 
-    let date = NaiveDate::from_ymd_opt(2024, 6, 15).unwrap();
+    let date = civil::date(2024, 6, 15);
 
     let tx = add_tx(
         &mut db_conn,
@@ -75,7 +75,7 @@ fn delete_expense_reverses_balance() {
         "Rent",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 7, 1).unwrap();
+    let date = civil::date(2024, 7, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -128,7 +128,7 @@ fn delete_transfer_reverses_both_methods() {
         "Transfer",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -189,7 +189,7 @@ fn delete_first_of_multiple_txs_maintains_other_balances() {
         "Coffee",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 9, 1).unwrap();
+    let date = civil::date(2024, 9, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -247,7 +247,7 @@ fn delete_middle_tx_maintains_remaining_order() {
         "Food",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 10, 1).unwrap();
+    let date = civil::date(2024, 10, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();

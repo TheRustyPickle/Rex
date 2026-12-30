@@ -1,10 +1,9 @@
-use chrono::NaiveTime;
+use jiff::civil::Time;
 use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Add, AddAssign, Div, Mul, Sub, SubAssign};
 
-pub const LAST_POSSIBLE_TIME: NaiveTime =
-    NaiveTime::from_hms_nano_opt(23, 59, 59, 999_999_999).unwrap();
+pub const LAST_POSSIBLE_TIME: Time = Time::MAX;
 
 impl Cent {
     #[must_use]

@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil;
 use rex_app::conn::FetchNature;
 use rex_app::modifier::parse_tx_fields;
 use rex_db::ConnCache;
@@ -40,7 +40,7 @@ fn transfer_moves_money_between_methods() {
         "Transfer",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 6, 1).unwrap();
+    let date = civil::date(2024, 6, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -99,7 +99,7 @@ fn transfer_then_reverse_transfer_returns_to_original() {
         "Transfer",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 7, 1).unwrap();
+    let date = civil::date(2024, 7, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -140,7 +140,7 @@ fn delete_transfer_reverses_both_methods() {
         "Transfer",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 8, 1).unwrap();
+    let date = civil::date(2024, 8, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -201,7 +201,7 @@ fn edit_transfer_amount_updates_both_methods() {
     .unwrap();
     db_conn.edit_tx(&transfer, new_tx, "Transfer").unwrap();
 
-    let date = NaiveDate::from_ymd_opt(2024, 9, 1).unwrap();
+    let date = civil::date(2024, 9, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -229,7 +229,7 @@ fn borrow_increases_balance() {
         "Loan",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 10, 1).unwrap();
+    let date = civil::date(2024, 10, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -268,7 +268,7 @@ fn borrow_repay_decreases_balance() {
         "Loan",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 11, 1).unwrap();
+    let date = civil::date(2024, 11, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -307,7 +307,7 @@ fn lend_decreases_balance() {
         "Friend",
     );
 
-    let date = NaiveDate::from_ymd_opt(2024, 12, 1).unwrap();
+    let date = civil::date(2024, 12, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -345,7 +345,7 @@ fn lend_repay_increases_balance() {
         "Friend",
     );
 
-    let date = NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+    let date = civil::date(2025, 1, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();
@@ -447,7 +447,7 @@ fn all_tx_types_impact_balance_correctly() {
         "Friend",
     );
 
-    let date = NaiveDate::from_ymd_opt(2025, 2, 1).unwrap();
+    let date = civil::date(2025, 2, 1);
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();

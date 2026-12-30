@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_db::models::FullTx;
 use rex_shared::models::Cent;
 use std::collections::{HashMap, HashSet};
@@ -7,18 +7,18 @@ use crate::views::TxViewGroup;
 
 pub struct ChartView {
     txs: TxViewGroup,
-    dates: HashSet<NaiveDate>,
-    first_date: NaiveDate,
-    last_date: NaiveDate,
+    dates: HashSet<Date>,
+    first_date: Date,
+    last_date: Date,
 }
 
 pub(crate) fn get_chart_view(txs: TxViewGroup) -> ChartView {
-    let mut first_date = NaiveDate::default();
-    let mut last_date = NaiveDate::default();
+    let mut first_date = Date::default();
+    let mut last_date = Date::default();
 
-    let default_date = NaiveDate::default();
+    let default_date = Date::default();
 
-    let unique_dates: HashSet<NaiveDate> = txs
+    let unique_dates: HashSet<Date> = txs
         .0
         .iter()
         .map(|tx| {
@@ -59,17 +59,17 @@ impl ChartView {
     }
 
     #[must_use]
-    pub fn contains_date(&self, date: &NaiveDate) -> bool {
+    pub fn contains_date(&self, date: &Date) -> bool {
         self.dates.contains(date)
     }
 
     #[must_use]
-    pub fn start_date(&self) -> NaiveDate {
+    pub fn start_date(&self) -> Date {
         self.first_date
     }
 
     #[must_use]
-    pub fn end_date(&self) -> NaiveDate {
+    pub fn end_date(&self) -> Date {
         self.last_date
     }
 

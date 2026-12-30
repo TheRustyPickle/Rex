@@ -1,5 +1,5 @@
 use anyhow::Result as AResult;
-use chrono::prelude::Local;
+use jiff::ZonedDateTime;
 use rex_app::conn::{DbConn, FullRecurringTx, RecurrenceFrequency};
 use rex_app::modifier::{parse_recurring_tx_fields, parse_search_fields, parse_tx_fields};
 use rex_app::ui_helper::{DateType, Output, StepType, SteppingError, VerifierError};
@@ -41,10 +41,8 @@ impl TxData {
     /// device's current local date
     #[must_use]
     pub fn new() -> Self {
-        let current_date = Local::now().to_string();
-        let formatted_current_date = &current_date[0..10];
         TxData {
-            date: formatted_current_date.to_string(),
+            date: ZonedDateTime::now().date().to_string(),
             details: String::new(),
             from_method: String::new(),
             to_method: String::new(),
@@ -92,7 +90,7 @@ impl TxData {
     #[must_use]
     pub fn from_full_tx(tx: &FullTx, edit: bool, from_search: bool) -> Self {
         Self {
-            date: tx.date.format("%Y-%m-%d").to_string(),
+            date: tx.date.strftime("%Y-%m-%d").to_string(),
             details: tx.details.clone().unwrap_or_default(),
             from_method: tx.from_method.name.clone(),
             to_method: tx.to_method.clone().map(|t| t.name).unwrap_or_default(),
@@ -141,7 +139,7 @@ impl TxData {
             .to_string();
 
         Self {
-            date: tx.next_recurring_date.format("%Y-%m-%d").to_string(),
+            date: tx.next_recurring_date.strftime("%Y-%m-%d").to_string(),
             details: tx.details.clone().unwrap_or_default(),
             from_method: tx.from_method.name.clone(),
             to_method: tx.to_method.clone().map(|t| t.name).unwrap_or_default(),
@@ -159,7 +157,7 @@ impl TxData {
             recur_month,
             end_date: tx
                 .end_date
-                .map(|d| d.format("%Y-%m-%d").to_string())
+                .map(|d| d.strftime("%Y-%m-%d").to_string())
                 .unwrap_or_default(),
             tx_status: Vec::new(),
             editing_tx: edit,

@@ -1,4 +1,4 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_app::conn::{DbConn, FetchNature, get_conn};
 use rex_app::modifier::parse_tx_fields;
 use rex_db::models::FullTx;
@@ -47,7 +47,7 @@ pub fn add_tx(
 
     db_conn.add_new_tx(new_tx, tags).unwrap();
 
-    let date = NaiveDate::parse_from_str(date, "%Y-%m-%d").unwrap();
+    let date = Date::strptime("%Y-%m-%d", date).unwrap();
     let tx_view = db_conn
         .fetch_txs_with_date(date, FetchNature::Monthly)
         .unwrap();

@@ -1,17 +1,17 @@
-use chrono::NaiveDate;
+use jiff::civil::Date;
 use rex_shared::models::{Cent, Dollar};
-use std::fmt;
+use strum_macros::Display;
 
 #[derive(Default, Clone)]
 pub(crate) struct LargestMomvement {
-    pub(crate) date: NaiveDate,
+    pub(crate) date: Date,
     pub(crate) method: String,
     pub(crate) amount: Cent,
 }
 
 #[derive(Clone, Default, Copy)]
 pub(crate) struct PeakMonthlyMovement {
-    pub(crate) date: NaiveDate,
+    pub(crate) date: Date,
     pub(crate) amount: Cent,
 }
 
@@ -87,34 +87,20 @@ impl SummaryNet {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
 pub(crate) enum LargestType {
+    #[strum(to_string = "Largest Earning")]
     Earning,
+    #[strum(to_string = "Largest Expense")]
     Expense,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Display)]
 pub(crate) enum PeakType {
+    #[strum(to_string = "Peak Earning")]
     Earning,
+    #[strum(to_string = "Peak Expense")]
     Expense,
-}
-
-impl fmt::Display for LargestType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            LargestType::Earning => write!(f, "Largest Earning"),
-            LargestType::Expense => write!(f, "Largest Expense"),
-        }
-    }
-}
-
-impl fmt::Display for PeakType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            PeakType::Earning => write!(f, "Peak Earning"),
-            PeakType::Expense => write!(f, "Peak Expense"),
-        }
-    }
 }
 
 #[derive(Debug)]
@@ -122,7 +108,7 @@ pub(crate) struct SummaryLargest {
     largest_type: LargestType,
     method: String,
     amount: Dollar,
-    date: NaiveDate,
+    date: Date,
 }
 
 impl SummaryLargest {
@@ -131,7 +117,7 @@ impl SummaryLargest {
         largest_type: LargestType,
         method: String,
         amount: Dollar,
-        date: NaiveDate,
+        date: Date,
     ) -> Self {
         Self {
             largest_type,
@@ -143,7 +129,7 @@ impl SummaryLargest {
 
     #[must_use]
     pub(crate) fn array(&self) -> Vec<String> {
-        let default_date = NaiveDate::default();
+        let default_date = Date::default();
         if self.date == default_date {
             vec![
                 self.largest_type.to_string(),
@@ -154,7 +140,7 @@ impl SummaryLargest {
         } else {
             vec![
                 self.largest_type.to_string(),
-                self.date.format("%d-%m-%Y").to_string(),
+                self.date.strftime("%d-%m-%Y").to_string(),
                 format!("{:.2}", self.amount.value()),
                 self.method.clone(),
             ]
@@ -166,12 +152,12 @@ impl SummaryLargest {
 pub(crate) struct SummaryPeak {
     peak_type: PeakType,
     amount: Dollar,
-    date: NaiveDate,
+    date: Date,
 }
 
 impl SummaryPeak {
     #[must_use]
-    pub(crate) fn new(peak_type: PeakType, amount: Dollar, date: NaiveDate) -> Self {
+    pub(crate) fn new(peak_type: PeakType, amount: Dollar, date: Date) -> Self {
         Self {
             peak_type,
             amount,
@@ -181,7 +167,7 @@ impl SummaryPeak {
 
     #[must_use]
     pub(crate) fn array(&self) -> Vec<String> {
-        let default_date = NaiveDate::default();
+        let default_date = Date::default();
         if self.date == default_date {
             vec![
                 self.peak_type.to_string(),
@@ -191,7 +177,7 @@ impl SummaryPeak {
         } else {
             vec![
                 self.peak_type.to_string(),
-                self.date.format("%m-%Y").to_string(),
+                self.date.strftime("%m-%Y").to_string(),
                 format!("{:.2}", self.amount.value()),
             ]
         }
